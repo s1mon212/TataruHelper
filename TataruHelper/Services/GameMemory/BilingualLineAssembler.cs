@@ -44,6 +44,9 @@ namespace FFXIVTataruHelper.Services.GameMemory
 
         private DateTime? _goneSince;
 
+        // The last page taken, so the same page read again is ignored.
+        private string _lastPageKey = string.Empty;
+
         private readonly StringBuilder _heldJapanese = new StringBuilder();
         private readonly List<ChatLogItem> _ready = new List<ChatLogItem>();
         private string _heldSpeaker = string.Empty;
@@ -65,6 +68,16 @@ namespace FFXIVTataruHelper.Services.GameMemory
             {
                 return;
             }
+
+            // The window is read many times a second; a page already taken is
+            // not taken again (it would be appended twice to held Japanese).
+            var pageKey = speaker + "\u0001" + pageText;
+            if (string.Equals(pageKey, _lastPageKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _lastPageKey = pageKey;
 
             if (_heldJapanese.Length > 0 && !string.Equals(_heldSpeaker, speaker, StringComparison.Ordinal))
             {
@@ -118,7 +131,9 @@ namespace FFXIVTataruHelper.Services.GameMemory
             _ready.Add(new ChatLogItem
             {
                 Code = chatCode,
-                Line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(speaker, pageText),
+                // Line breaks used to be dropped by the reader; text with no
+                // Japanese keeps reading as it always did.
+                Line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(speaker, pageText.Replace('\n', ' ')),
                 TimeStamp = now
             });
         }
@@ -143,6 +158,7 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 ReleaseHeld(now);
                 _englishSpeaker = null;
                 _goneSince = null;
+                _lastPageKey = string.Empty;
             }
 
             if (_heldJapanese.Length > 0 && now - _heldSince > HeldJapaneseLimit)

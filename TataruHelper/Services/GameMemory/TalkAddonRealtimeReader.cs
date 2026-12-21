@@ -2054,6 +2054,13 @@ namespace FFXIVTataruHelper.Services.GameMemory
             Logger.WriteRawDialogLog("Payload dropped: " + payload);
         }
 
+        /// <summary>Custom build: the game's line-break payload, 02 10 01 03.</summary>
+        internal static bool IsLineBreakPayload(byte[] data, int start, int end)
+        {
+            const byte newLineMacro = 0x10;
+            return end - start == 3 && data[start + 1] == newLineMacro && data[start + 2] == 0x01;
+        }
+
         internal static string DecodeGameString(byte[] data, int start, int count)
         {
             if (data == null || count <= 0 || start < 0 || start >= data.Length)
@@ -2086,6 +2093,21 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 }
 
                 LogPayloadOnce(data, i, payloadEnd);
+
+                // Custom build: the line-break payload (02 10 01 03) becomes a real
+                // line break. XivAlexander puts one between the Japanese line and
+                // the official English; dropped, the two run together and the
+                // bilingual split cannot find where the Japanese ends.
+                if (IsLineBreakPayload(data, i, payloadEnd))
+                {
+                    if (written < cleaned.Length)
+                    {
+                        cleaned[written++] = (byte)'\n';
+                    }
+
+                    i = payloadEnd;
+                    continue;
+                }
 
                 var icon = IconIn(data, i, payloadEnd);
                 if (icon > 0)
