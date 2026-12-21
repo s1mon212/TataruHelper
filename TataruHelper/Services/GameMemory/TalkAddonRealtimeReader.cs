@@ -2054,6 +2054,44 @@ namespace FFXIVTataruHelper.Services.GameMemory
             Logger.WriteRawDialogLog("Payload dropped: " + payload);
         }
 
+        /// <summary>
+        /// Custom build: a furigana payload, 02 4A len FF n+1 kanji FF m+1 reading 03.
+        /// Gives where the kanji are and where the payload ends, from its own
+        /// length byte (a reading can contain 0x03 inside a length, so the
+        /// first 0x03 is not trusted here).
+        /// </summary>
+        internal static bool TryRubyBase(byte[] data, int start, int end, out int payloadEnd,
+            out int baseStart, out int baseLength)
+        {
+            const byte rubyMacro = 0x4A;
+            payloadEnd = baseStart = baseLength = 0;
+
+            if (start + 5 >= end || data[start + 1] != rubyMacro)
+            {
+                return false;
+            }
+
+            // One-byte lengths only (1 to 0xCF, stored as length + 1).
+            var length = data[start + 2];
+            if (length < 1 || length > 0xCF || data[start + 3] != 0xFF)
+            {
+                return false;
+            }
+
+            var declaredEnd = start + 3 + (length - 1);
+            var kanjiLength = data[start + 4];
+            if (declaredEnd >= end || data[declaredEnd] != SeStringPayloadEnd ||
+                kanjiLength < 1 || kanjiLength > 0xCF || start + 5 + (kanjiLength - 1) > declaredEnd)
+            {
+                return false;
+            }
+
+            payloadEnd = declaredEnd;
+            baseStart = start + 5;
+            baseLength = kanjiLength - 1;
+            return true;
+        }
+
         /// <summary>Custom build: the game's line-break payload, 02 10 01 03.</summary>
         internal static bool IsLineBreakPayload(byte[] data, int start, int end)
         {
@@ -2090,6 +2128,21 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 if (payloadEnd < 0)
                 {
                     break;
+                }
+
+                // Custom build: furigana (02 4A). The kanji are part of the
+                // sentence - names and places like 古樫の高堂 - so they stay;
+                // the reading after them goes.
+                if (TryRubyBase(data, i, end, out var rubyEnd, out var baseStart, out var baseLength))
+                {
+                    LogPayloadOnce(data, i, rubyEnd);
+                    for (var b = 0; b < baseLength && written < cleaned.Length; b++)
+                    {
+                        cleaned[written++] = data[baseStart + b];
+                    }
+
+                    i = rubyEnd;
+                    continue;
                 }
 
                 LogPayloadOnce(data, i, payloadEnd);
