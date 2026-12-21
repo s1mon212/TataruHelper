@@ -11,6 +11,13 @@ namespace Translation.Models
     public enum TranslationTextKind
     {
         Chat = 0,
-        Story = 1
+        Story = 1,
+
+        /// <summary>
+        /// Custom build: Japanese story text translated faithfully, not
+        /// localized. The request may carry earlier lines as context and a term
+        /// list; only the part marked as the line to translate is translated.
+        /// </summary>
+        FaithfulStory = 2
     }
 }

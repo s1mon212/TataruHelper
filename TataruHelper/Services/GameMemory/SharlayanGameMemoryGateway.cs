@@ -37,6 +37,9 @@ namespace FFXIVTataruHelper.Services.GameMemory
         /// </summary>
         private readonly RecentUtterance _recentUtterance = new RecentUtterance();
 
+        // Custom build: rejoins pages and splits Japanese from the official English.
+        private readonly BilingualLineAssembler _bilingual = new BilingualLineAssembler();
+
         private const int MaxRememberedRealtimeLines = 64;
 
         private readonly HashSet<string> _recentRealtimeLines = new HashSet<string>(StringComparer.Ordinal);
@@ -358,6 +361,25 @@ namespace FFXIVTataruHelper.Services.GameMemory
 
         public ChatLogResult GetDirectDialog()
         {
+            var result = GetDirectDialogCore() ?? new ChatLogResult();
+
+            // Custom build: lines the assembler has finished, after whatever the
+            // window produced this time.
+            foreach (var item in _bilingual.TakeReady(_timestampProvider()))
+            {
+                if (Logger.RawDialogLogEnabled)
+                {
+                    Logger.WriteRawDialogLog($"BilingualEmit code=[{item.Code}] line=[{item.Line}]");
+                }
+
+                result.ChatLogItems.Enqueue(item);
+            }
+
+            return result;
+        }
+
+        private ChatLogResult GetDirectDialogCore()
+        {
             var asked = SendOutAQuestionOnce();
 
             var fallbackDirectDialog =
@@ -377,6 +399,7 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 _lastRealtimeDialogSignature = string.Empty;
                 _currentDialogueLine = string.Empty;
             _currentDialogueSpeaker = string.Empty;
+                _bilingual.WindowClosed(_timestampProvider());
 
                 // Deliberately not forgetting what was just said. Clearing it
                 // here looked tidy and cost the whole guard: the chat log's
@@ -446,10 +469,10 @@ namespace FFXIVTataruHelper.Services.GameMemory
 
                 if (line.Length > 0 && !echo)
                 {
-                    result.ChatLogItems.Enqueue(new ChatLogItem
-                    {
-                        Code = chatCode, Line = line, TimeStamp = _timestampProvider()
-                    });
+                    // Custom build: the page goes to the assembler, which passes
+                    // text with no Japanese straight through and puts the rest
+                    // together; GetDirectDialog collects what it finishes.
+                    _bilingual.Accept(chatCode, speakerName, talkText, _timestampProvider());
 
                     _codesReadLive.Add(chatCode);
                     _linesReadLive++;

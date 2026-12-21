@@ -691,7 +691,9 @@ namespace FFXIVTataruHelper.FFHandlers
 
             foreach (var directItem in directDialog.ChatLogItems.ToArray())
             {
-                if (IsStoryDialogueCode(directItem))
+                // Custom build: the official English line travels under its own code.
+                if (IsStoryDialogueCode(directItem) ||
+                    BilingualText.IsOfficialEnglishCode(directItem?.Code))
                 {
                     ProcessChatMsg(directItem);
                 }

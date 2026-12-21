@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+using Sharlayan.Core;
+using Sharlayan.Models;
+using Sharlayan.Models.ReadResults;
+
+namespace FFXIVTataruHelper.Services.GameMemory
+{
+    /// <summary>
+    /// Custom build: puts dialogue back together from the pages the dialogue
+    /// window shows, and splits it into the Japanese line and the official
+    /// English line.
+    ///
+    /// XivAlexander shows each line as the Japanese, one line break, then the
+    /// English, with no other line breaks. A long line is shown over several
+    /// pages, and each page is read separately. So:
+    /// - a page with Japanese and no line break is the start of a Japanese line
+    ///   that continues on the next page, and is held;
+    /// - the line break means the Japanese is complete: it goes out for
+    ///   translation at once, and the English after it goes out under the
+    ///   official-English code;
+    /// - a page with no Japanese, straight after that, is the rest of the
+    ///   official English, and goes out under the official-English code too,
+    ///   instead of being sent to a translator as if it were Japanese.
+    /// Text with no Japanese at all, from someone not just speaking Japanese,
+    /// passes through exactly as before.
+    /// </summary>
+    internal sealed class BilingualLineAssembler
+    {
+        /// <summary>
+        /// How long held Japanese waits for its next page before it is sent
+        /// as it is. Long, because the next page only comes when the player
+        /// clicks; this is only a safety net.
+        /// </summary>
+        private static readonly TimeSpan HeldJapaneseLimit = TimeSpan.FromSeconds(20);
+
+        /// <summary>
+        /// How long the window must stay gone before it counts as closed. It
+        /// can vanish for a moment between pages of the same line.
+        /// </summary>
+        private static readonly TimeSpan ClosedAfter = TimeSpan.FromMilliseconds(1500);
+
+        private DateTime? _goneSince;
+
+        private readonly StringBuilder _heldJapanese = new StringBuilder();
+        private readonly List<ChatLogItem> _ready = new List<ChatLogItem>();
+        private string _heldSpeaker = string.Empty;
+        private string _heldCode = string.Empty;
+        private DateTime _heldSince;
+
+        // The speaker whose official English may still continue on the next page.
+        private string _englishSpeaker;
+
+        /// <summary>
+        /// Takes one page as read from the dialogue window.
+        /// </summary>
+        public void Accept(string chatCode, string speaker, string pageText, DateTime now)
+        {
+            _goneSince = null;
+            speaker = speaker ?? string.Empty;
+            pageText = (pageText ?? string.Empty).Trim();
+            if (pageText.Length == 0)
+            {
+                return;
+            }
+
+            if (_heldJapanese.Length > 0 && !string.Equals(_heldSpeaker, speaker, StringComparison.Ordinal))
+            {
+                ReleaseHeld(now);
+            }
+
+            if (BilingualText.ContainsJapanese(pageText))
+            {
+                _englishSpeaker = null;
+
+                var lineBreak = pageText.IndexOf('\n');
+                if (lineBreak < 0)
+                {
+                    if (_heldJapanese.Length == 0)
+                    {
+                        _heldSpeaker = speaker;
+                        _heldCode = chatCode;
+                        _heldSince = now;
+                    }
+
+                    _heldJapanese.Append(pageText);
+                    return;
+                }
+
+                _heldJapanese.Append(pageText.Substring(0, lineBreak).Trim());
+                var japanese = _heldJapanese.ToString();
+                var code = _heldCode.Length > 0 ? _heldCode : chatCode;
+                ClearHeld();
+
+                var english = pageText.Substring(lineBreak + 1).Replace('\n', ' ').Trim();
+
+                AddStory(code, speaker, japanese, now);
+                if (english.Length > 0)
+                {
+                    AddOfficial(speaker, english, now);
+                    _englishSpeaker = speaker;
+                }
+
+                return;
+            }
+
+            if (_englishSpeaker != null && string.Equals(_englishSpeaker, speaker, StringComparison.Ordinal))
+            {
+                // The rest of the official English, carried over from the last page.
+                AddOfficial(string.Empty, pageText.Replace('\n', ' '), now);
+                return;
+            }
+
+            ReleaseHeld(now);
+            _englishSpeaker = null;
+            _ready.Add(new ChatLogItem
+            {
+                Code = chatCode,
+                Line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(speaker, pageText),
+                TimeStamp = now
+            });
+        }
+
+        /// <summary>
+        /// The dialogue window is gone. If it stays gone, whatever is held is
+        /// complete (see <see cref="TakeReady"/>).
+        /// </summary>
+        public void WindowClosed(DateTime now)
+        {
+            if (_goneSince == null)
+            {
+                _goneSince = now;
+            }
+        }
+
+        /// <summary>Everything ready to be shown, in order; empties the queue.</summary>
+        public List<ChatLogItem> TakeReady(DateTime now)
+        {
+            if (_goneSince != null && now - _goneSince.Value > ClosedAfter)
+            {
+                ReleaseHeld(now);
+                _englishSpeaker = null;
+                _goneSince = null;
+            }
+
+            if (_heldJapanese.Length > 0 && now - _heldSince > HeldJapaneseLimit)
+            {
+                ReleaseHeld(now);
+            }
+
+            var taken = new List<ChatLogItem>(_ready);
+            _ready.Clear();
+            return taken;
+        }
+
+        private void ReleaseHeld(DateTime now)
+        {
+            if (_heldJapanese.Length == 0)
+            {
+                return;
+            }
+
+            AddStory(_heldCode, _heldSpeaker, _heldJapanese.ToString(), now);
+            ClearHeld();
+        }
+
+        private void ClearHeld()
+        {
+            _heldJapanese.Clear();
+            _heldSpeaker = string.Empty;
+            _heldCode = string.Empty;
+        }
+
+        private void AddStory(string chatCode, string speaker, string japanese, DateTime now)
+        {
+            var line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(speaker, japanese);
+            if (line.Length == 0)
+            {
+                return;
+            }
+
+            _ready.Add(new ChatLogItem { Code = chatCode, Line = line, TimeStamp = now });
+        }
+
+        private void AddOfficial(string speaker, string english, DateTime now)
+        {
+            var line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(speaker, english.Trim());
+            if (line.Length == 0)
+            {
+                return;
+            }
+
+            _ready.Add(new ChatLogItem { Code = BilingualText.OfficialEnglishCode, Line = line, TimeStamp = now });
+        }
+    }
+}

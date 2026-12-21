@@ -184,6 +184,15 @@ namespace FFXIVTataruHelper
             TranslatorLanguage fromLang, TranslatorLanguage toLang, string chatCode,
             CancellationToken cancellationToken = default(CancellationToken))
         {
+            // Custom build: the official English is shown for comparison only and
+            // never goes to a translator.
+            if (BilingualText.IsOfficialEnglishCode(chatCode))
+            {
+                return TranslationResult.Success(
+                    translationEngine?.EngineName ?? default,
+                    BilingualText.FormatOfficial(inSentence));
+            }
+
             string nickName;
             string sentenceToTranslate;
             var nicknameWasSplit =
@@ -212,15 +221,24 @@ namespace FFXIVTataruHelper
             // word unless they are taken out of the line first.
             var asked = CrossWorldNames.Hide(sentenceToTranslate, KnownWorlds, out var crossWorldNames);
 
-            var batchKey = BuildTranslationBatchKey(chatCode, nickName, translationEngine, fromLang, toLang);
-            var result = await QueueForBatchedTranslation(
-                asked,
-                batchKey,
-                translationEngine,
-                fromLang,
-                toLang,
-                kind,
-                cancellationToken);
+            TranslationResult result;
+            if (kind == TranslationTextKind.Story && BilingualText.ContainsJapanese(asked))
+            {
+                result = await TranslateJapaneseStoryLine(
+                    nickName, asked, translationEngine, fromLang, toLang, cancellationToken);
+            }
+            else
+            {
+                var batchKey = BuildTranslationBatchKey(chatCode, nickName, translationEngine, fromLang, toLang);
+                result = await QueueForBatchedTranslation(
+                    asked,
+                    batchKey,
+                    translationEngine,
+                    fromLang,
+                    toLang,
+                    kind,
+                    cancellationToken);
+            }
 
             if (!result.IsSuccess || result.Text.Length == 0)
             {
@@ -264,6 +282,69 @@ namespace FFXIVTataruHelper
                     $"literary=[{rendered.IsLiterary}] speaker=[{rendered.SpeakerName}] text=[{rendered.Text}]");
             }
             return rendered;
+        }
+
+        // Custom build: the earlier lines of the scene, for instruction-taking engines.
+        private readonly BilingualContext _bilingualContext = new BilingualContext();
+
+        /// <summary>
+        /// Custom build: one Japanese story line.
+        ///
+        /// An engine that takes instructions gets the faithful-translation
+        /// instructions, the last few lines as context and the matching terms.
+        /// Any other engine gets the line with the safe terms already swapped
+        /// into English. Either way the line goes alone, not in a batch, so the
+        /// context and terms are never mixed between lines.
+        /// </summary>
+        private async Task<TranslationResult> TranslateJapaneseStoryLine(
+            string nickName,
+            string japaneseLine,
+            TranslationEngine translationEngine,
+            TranslatorLanguage fromLang,
+            TranslatorLanguage toLang,
+            CancellationToken cancellationToken)
+        {
+            var terms = BilingualTerms.Shared;
+            var plain = terms.SwapSafeTerms(japaneseLine);
+            TranslationResult result;
+
+            if (BilingualText.IsInstructableEngine(translationEngine?.EngineName))
+            {
+                var request = _bilingualContext.BuildRequest(nickName, japaneseLine, terms);
+                if (Logger.RawDialogLogEnabled)
+                {
+                    Logger.WriteRawDialogLog($"BilingualRequest engine=[{translationEngine?.EngineName}] text=[{request}]");
+                }
+
+                result = await _WebTranslator.TranslateAsync(
+                    request, translationEngine, fromLang, toLang, TranslationTextKind.FaithfulStory, cancellationToken);
+
+                // The engine failed and an engine that takes no instructions
+                // stood in. It was handed the whole request, context and terms
+                // included, so its answer is of no use: it gets the line alone.
+                if (result.IsSuccess && !BilingualText.IsInstructableEngine(result.Engine))
+                {
+                    var standIn = _WebTranslator.TranslationEngines.FirstOrDefault(e => e.EngineName == result.Engine);
+                    if (standIn != null)
+                    {
+                        result = await _WebTranslator.TranslateAsync(
+                            plain, standIn, fromLang, toLang, TranslationTextKind.Story, cancellationToken);
+                    }
+                }
+            }
+            else
+            {
+                if (Logger.RawDialogLogEnabled)
+                {
+                    Logger.WriteRawDialogLog($"BilingualPlain engine=[{translationEngine?.EngineName}] text=[{plain}]");
+                }
+
+                result = await _WebTranslator.TranslateAsync(
+                    plain, translationEngine, fromLang, toLang, TranslationTextKind.Story, cancellationToken);
+            }
+
+            _bilingualContext.Remember(nickName, japaneseLine);
+            return result;
         }
 
         /// <summary>

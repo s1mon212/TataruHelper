@@ -202,5 +202,11 @@
     "MsgType": 3,
     "Name": "CustomEmotes",
     "Color": "#FFCCCCCC"
+  },
+  {
+    "ChatCode": "F0EN",
+    "MsgType": 2,
+    "Name": "OfficialEnglish",
+    "Color": "#FFB0B0B0"
   }
 ]

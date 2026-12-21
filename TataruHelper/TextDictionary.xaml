@@ -130,6 +130,7 @@
     <system:String x:Key="DiagnosticsUnavailable">Not available in this build.</system:String>
     <system:String x:Key="CkNPCD">NPCD</system:String>
     <system:String x:Key="CkNPCA">NPCA</system:String>
+    <system:String x:Key="CkOfficialEnglish">Official English (bilingual)</system:String>
     <system:String x:Key="CkRecruitment">Recruitment</system:String>
     <system:String x:Key="CkBossQuotes">Boss quotes</system:String>
     <system:String x:Key="CkSay">Say</system:String>

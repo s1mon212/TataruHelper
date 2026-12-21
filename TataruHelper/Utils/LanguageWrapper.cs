@@ -290,6 +290,7 @@ namespace FFXIVTataruHelper
             _SettingsWindow.Resources["CkError"] = catalog.GetString("Error");
             _SettingsWindow.Resources["CkNPCD"] = catalog.GetString("NPCD");
             _SettingsWindow.Resources["CkNPCA"] = catalog.GetString("NPCA");
+            _SettingsWindow.Resources["CkOfficialEnglish"] = "Official English (bilingual)";
             _SettingsWindow.Resources["CkRecruitment"] = catalog.GetString("Recruitment");
             _SettingsWindow.Resources["CkSay"] = catalog.GetString("Say");
             _SettingsWindow.Resources["CkShout"] = catalog.GetString("Shout");

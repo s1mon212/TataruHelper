@@ -123,20 +123,9 @@ namespace FFXIVTataruHelper
             services.AddTransient<IApplicationCoordinator, ApplicationCoordinator>();
             services.AddTransient<ITataruModelFactory, TataruModelFactory>();
 
-            services.AddSingleton<IUpdateService>(provider =>
-            {
-                var logger = provider.GetRequiredService<IAppLogger>();
-                try
-                {
-                    return (IUpdateService)new VelopackUpdateService(provider.GetRequiredService<ILogger>());
-                }
-                catch (Exception ex)
-                {
-                    logger.WriteLog("Failed to initialize Velopack updater. Updater will run in disabled mode.");
-                    logger.WriteLog(ex);
-                    return new DisabledUpdateService();
-                }
-            });
+            // Custom build: updates are switched off. An update would replace this
+            // build with the official one and lose the custom changes.
+            services.AddSingleton<IUpdateService>(_ => new DisabledUpdateService());
             services.AddSingleton<OptimizeFootprint>();
             services.AddSingleton<WinMessagesHandler>();
             services.AddSingleton(provider =>
