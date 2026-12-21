@@ -148,6 +148,20 @@ namespace FFXIVTataruHelper.Services.GameMemory
             {
                 _goneSince = now;
             }
+
+            // Forgotten at once, exactly when the gateway forgets its own last
+            // line: the same words after the window has gone (a greeting said
+            // twice) are a new line, not the old one read again.
+            _lastPageKey = string.Empty;
+        }
+
+        /// <summary>
+        /// The window is still there but shows nothing. Like a closed window,
+        /// it ends the last page; nothing held is released, as before.
+        /// </summary>
+        public void PageCleared()
+        {
+            _lastPageKey = string.Empty;
         }
 
         /// <summary>Everything ready to be shown, in order; empties the queue.</summary>
@@ -158,7 +172,6 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 ReleaseHeld(now);
                 _englishSpeaker = null;
                 _goneSince = null;
-                _lastPageKey = string.Empty;
             }
 
             if (_heldJapanese.Length > 0 && now - _heldSince > HeldJapaneseLimit)

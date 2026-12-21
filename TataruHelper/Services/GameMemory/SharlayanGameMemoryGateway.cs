@@ -430,6 +430,7 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 _lastRealtimeDialogSignature = string.Empty;
                 _currentDialogueLine = string.Empty;
             _currentDialogueSpeaker = string.Empty;
+                _bilingual.PageCleared();
                 return WithQuestion(fallbackDirectDialog, asked);
             }
 
