@@ -1,0 +1,111 @@
+using System;
+using System.Linq;
+
+using FFXIVTataruHelper;
+using FFXIVTataruHelper.Services.GameMemory;
+
+using NUnit.Framework;
+
+namespace TataruHelper.Tests
+{
+    /// <summary>
+    /// Custom build. Every page here was read off the game on 22 December 2026,
+    /// with XivAlexander showing the Japanese and the official English together.
+    /// The line breaks are the game's own wrapping.
+    /// </summary>
+    [TestFixture]
+    public class BilingualTextTests
+    {
+        [Test]
+        public void WrappedJapanese_IsJoined_AndTheEnglishIsCut()
+        {
+            BilingualText.Split(
+                "単なる癒し手でも、破壊者でもない。魔法を駆使して友を補佐し、その力を最大限に引き出\n" +
+                "す、これぞ幻術士の神髄といえましょう。More than simply healers, yet not true dealers of destruction, conjurers \n" +
+                "realize their full potential when they employ their powers in support of",
+                out var japanese, out var english);
+
+            Assert.That(japanese, Is.EqualTo(
+                "単なる癒し手でも、破壊者でもない。魔法を駆使して友を補佐し、その力を最大限に引き出す、これぞ幻術士の神髄といえましょう。"));
+            Assert.That(english, Is.EqualTo(
+                "More than simply healers, yet not true dealers of destruction, conjurers realize their full potential when they employ their powers in support of"));
+        }
+
+        [Test]
+        public void ThePlayersName_StaysInTheJapanese()
+        {
+            BilingualText.Split(
+                "私エ・スミ・ヤンは、今この時をもって、冒険者Grimnirに、「幻術士」の名を許し、「幻術\n" +
+                "士ギルド」へお迎えします。By the power vested in me, I hereby name you a member of the Conjurers' \n Guild.",
+                out var japanese, out var english);
+
+            Assert.That(japanese, Is.EqualTo(
+                "私エ・スミ・ヤンは、今この時をもって、冒険者Grimnirに、「幻術士」の名を許し、「幻術士ギルド」へお迎えします。"));
+            Assert.That(english, Is.EqualTo(
+                "By the power vested in me, I hereby name you a member of the Conjurers' Guild."));
+        }
+
+        [Test]
+        public void AnEllipsis_StaysWithTheJapanese()
+        {
+            BilingualText.Split(
+                "……少々、難しかったかもしれませんね。今すべてを理解できずとも構いません。幻術士なら\n" +
+                "ば必ず、知る時が来る……。...Hm, mayhap that was too much to grasp upon a single hearing.",
+                out var japanese, out var english);
+
+            Assert.That(japanese, Does.EndWith("知る時が来る……。"));
+            Assert.That(english, Is.EqualTo("...Hm, mayhap that was too much to grasp upon a single hearing."));
+        }
+
+        [Test]
+        public void EnglishWithoutPunctuationBeforeIt_IsStillFound()
+        {
+            BilingualText.Split("御言葉は絶対でございますSuch is the will of the forest.",
+                out var japanese, out var english);
+
+            Assert.That(japanese, Is.EqualTo("御言葉は絶対でございます"));
+            Assert.That(english, Is.EqualTo("Such is the will of the forest."));
+        }
+
+        [Test]
+        public void JapaneseThatRunsOn_HasNoEnglish()
+        {
+            BilingualText.Split("熟達した幻術士は、治癒と浄化の力を極め、毒などでもがき苦しむ者を救うことはもちろん\n、",
+                out var japanese, out var english);
+
+            Assert.That(japanese, Is.EqualTo("熟達した幻術士は、治癒と浄化の力を極め、毒などでもがき苦しむ者を救うことはもちろん、"));
+            Assert.That(english, Is.Empty);
+        }
+
+        [Test]
+        public void Assembler_SendsTheWholeJapanese_AndTheEnglishSeparately()
+        {
+            var assembler = new BilingualLineAssembler();
+            var now = new DateTime(2026, 12, 22, 6, 20, 21);
+
+            assembler.Accept("003D", "E-Sumi-Yan",
+                "単なる癒し手でも、破壊者でもない。魔法を駆使して友を補佐し、その力を最大限に引き出\n" +
+                "す、これぞ幻術士の神髄といえましょう。More than simply healers, yet not true dealers of destruction, conjurers \n" +
+                "realize their full potential when they employ their powers in support of", now);
+            assembler.Accept("003D", "E-Sumi-Yan",
+                "others. This, my dear adventurer, is what it means to be one of us.", now.AddSeconds(5));
+
+            var lines = assembler.TakeReady(now.AddSeconds(5));
+
+            Assert.That(lines.Select(l => l.Code), Is.EqualTo(new[] { "003D", "F0EN", "F0EN" }));
+            Assert.That(lines[0].Line, Does.EndWith("その力を最大限に引き出す、これぞ幻術士の神髄といえましょう。"));
+            Assert.That(lines[1].Line, Does.Not.Contain("\n"));
+            Assert.That(lines[2].Line, Is.EqualTo("others. This, my dear adventurer, is what it means to be one of us."));
+        }
+
+        [Test]
+        public void TheScreenCopyAndTheChatLogCopy_AreOneLine()
+        {
+            var screen = "E-Sumi-Yan:単なる癒し手でも、その力を最大限に引き出\nす、これぞ。More than simply healers, conjurers \nrealize it";
+            var chatLog = "E-Sumi-Yan:単なる癒し手でも、その力を最大限に引き出す、これぞ。More than simply healers, conjurers realize it";
+
+            Assert.That(SharlayanGameMemoryGateway.BuildDuplicateKey(screen),
+                Is.EqualTo(SharlayanGameMemoryGateway.BuildDuplicateKey(chatLog)));
+        }
+    }
+}

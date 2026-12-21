@@ -13,13 +13,13 @@ namespace FFXIVTataruHelper.Services.GameMemory
     /// window shows, and splits it into the Japanese line and the official
     /// English line.
     ///
-    /// XivAlexander shows each line as the Japanese, one line break, then the
-    /// English, with no other line breaks. A long line is shown over several
-    /// pages, and each page is read separately. So:
-    /// - a page with Japanese and no line break is the start of a Japanese line
+    /// XivAlexander shows each line as the Japanese followed straight away by
+    /// the English (see <see cref="BilingualText.Split"/>). A long line is
+    /// shown over several pages, and each page is read separately. So:
+    /// - a page with Japanese and no English is the start of a Japanese line
     ///   that continues on the next page, and is held;
-    /// - the line break means the Japanese is complete: it goes out for
-    ///   translation at once, and the English after it goes out under the
+    /// - English after the Japanese means the Japanese is complete: it goes
+    ///   out for translation at once, and the English goes out under the
     ///   official-English code;
     /// - a page with no Japanese, straight after that, is the rest of the
     ///   official English, and goes out under the official-English code too,
@@ -88,8 +88,10 @@ namespace FFXIVTataruHelper.Services.GameMemory
             {
                 _englishSpeaker = null;
 
-                var lineBreak = pageText.IndexOf('\n');
-                if (lineBreak < 0)
+                // The English follows the Japanese with nothing between them;
+                // the line breaks in the page are only the game's wrapping.
+                BilingualText.Split(pageText, out var pageJapanese, out var english);
+                if (english.Length == 0)
                 {
                     if (_heldJapanese.Length == 0)
                     {
@@ -98,16 +100,14 @@ namespace FFXIVTataruHelper.Services.GameMemory
                         _heldSince = now;
                     }
 
-                    _heldJapanese.Append(pageText);
+                    _heldJapanese.Append(pageJapanese);
                     return;
                 }
 
-                _heldJapanese.Append(pageText.Substring(0, lineBreak).Trim());
+                _heldJapanese.Append(pageJapanese);
                 var japanese = _heldJapanese.ToString();
                 var code = _heldCode.Length > 0 ? _heldCode : chatCode;
                 ClearHeld();
-
-                var english = pageText.Substring(lineBreak + 1).Replace('\n', ' ').Trim();
 
                 AddStory(code, speaker, japanese, now);
                 if (english.Length > 0)
@@ -122,7 +122,7 @@ namespace FFXIVTataruHelper.Services.GameMemory
             if (_englishSpeaker != null && string.Equals(_englishSpeaker, speaker, StringComparison.Ordinal))
             {
                 // The rest of the official English, carried over from the last page.
-                AddOfficial(string.Empty, pageText.Replace('\n', ' '), now);
+                AddOfficial(string.Empty, BilingualText.NormalizeEnglish(pageText), now);
                 return;
             }
 
@@ -133,7 +133,7 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 Code = chatCode,
                 // Line breaks used to be dropped by the reader; text with no
                 // Japanese keeps reading as it always did.
-                Line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(speaker, pageText.Replace('\n', ' ')),
+                Line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(speaker, BilingualText.NormalizeEnglish(pageText)),
                 TimeStamp = now
             });
         }

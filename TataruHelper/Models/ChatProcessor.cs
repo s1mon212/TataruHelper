@@ -304,6 +304,15 @@ namespace FFXIVTataruHelper
             TranslatorLanguage toLang,
             CancellationToken cancellationToken)
         {
+            // Lines that did not come through the page assembler - the chat
+            // log's copy, speech bubbles - still carry the official English
+            // straight after the Japanese. It is never sent to a translator.
+            var japaneseOnly = BilingualText.JapanesePart(japaneseLine);
+            if (japaneseOnly.Length > 0)
+            {
+                japaneseLine = japaneseOnly;
+            }
+
             var terms = BilingualTerms.Shared;
             var plain = terms.SwapSafeTerms(japaneseLine);
             TranslationResult result;

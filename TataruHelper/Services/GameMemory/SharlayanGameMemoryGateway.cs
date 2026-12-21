@@ -308,6 +308,14 @@ namespace FFXIVTataruHelper.Services.GameMemory
             var lastWasSpace = false;
             foreach (var c in normalized)
             {
+                // Custom build: a line break on screen is only the game's
+                // wrapping; the chat log's copy has none. In Japanese there is
+                // no space at that point, so it counts as nothing at all.
+                if (c == '\n' || c == '\r')
+                {
+                    continue;
+                }
+
                 if (char.IsWhiteSpace(c))
                 {
                     lastWasSpace = true;

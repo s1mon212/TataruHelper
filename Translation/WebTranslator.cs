@@ -786,6 +786,9 @@ namespace Translation
         /// skipped silently rather than counted as a failure - it means the user
         /// never set that engine up.
         /// </summary>
+        // Custom build: how long one stand-in engine may take.
+        private static readonly TimeSpan FallbackCandidateLimit = TimeSpan.FromSeconds(8);
+
         private async Task<TranslationResult> TryFallbackProvidersAsync(
             TranslationEngine selectedEngine,
             string sentence,
@@ -834,8 +837,26 @@ namespace Translation
                     ? fromLangCode
                     : ResolveLanguageCode(candidate, null, fromLangCode) ?? "auto";
 
-                var result = await InvokeSelectedProviderAsync(candidate.EngineName, sentence, candidateFromCode,
-                    candidateToCode, kind, cancellationToken).ConfigureAwait(false);
+                // Custom build: a stand-in gets a few seconds, not the full
+                // request timeout. One that hangs (seen: Yandex, 40 s) held
+                // every line behind it; the next stand-in is tried instead.
+                TranslationResult result;
+                using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                {
+                    limit.CancelAfter(FallbackCandidateLimit);
+                    try
+                    {
+                        result = await InvokeSelectedProviderAsync(candidate.EngineName, sentence, candidateFromCode,
+                            candidateToCode, kind, limit.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                    {
+                        _Logger?.LogInformation("{Message}",
+                            "[FALLBACK_TIMEOUT] " + candidate.EngineName + " took longer than " +
+                            FallbackCandidateLimit.TotalSeconds + " s");
+                        continue;
+                    }
+                }
 
                 if (result.IsSuccess && !string.IsNullOrEmpty(result.Text))
                 {

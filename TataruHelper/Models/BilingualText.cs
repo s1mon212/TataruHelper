@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using System.Text.RegularExpressions;
 
 using Translation.Models;
@@ -28,6 +30,132 @@ namespace FFXIVTataruHelper
         public static bool ContainsJapanese(string text)
         {
             return !string.IsNullOrEmpty(text) && JapaneseCharacter.IsMatch(text);
+        }
+
+        /// <summary>
+        /// Splits a line shown by XivAlexander into the Japanese and the
+        /// official English.
+        ///
+        /// XivAlexander puts the English straight after the Japanese, with
+        /// nothing between them. The line breaks inside the text are the
+        /// game's own wrapping, in either language, and say nothing about
+        /// where one ends and the other starts.
+        ///
+        /// A stretch of Latin text is English when it comes straight after the
+        /// end of a Japanese sentence (。！？」 and the like), or when it is at
+        /// least three words long. Anything shorter in the middle of the
+        /// Japanese - the player's name, an ID - stays with the Japanese.
+        /// The Japanese comes back with the game's wrapping removed; the
+        /// English with its wrapping turned into single spaces. Either can be
+        /// empty.
+        /// </summary>
+        public static void Split(string text, out string japanese, out string english)
+        {
+            var jp = new StringBuilder();
+            var en = new List<string>();
+            text = text ?? string.Empty;
+
+            var i = 0;
+            var lastJapanese = '\0';
+            while (i < text.Length)
+            {
+                if (IsJapaneseCharacter(text[i]))
+                {
+                    lastJapanese = text[i];
+                    jp.Append(text[i]);
+                    i++;
+                    continue;
+                }
+
+                var start = i;
+                while (i < text.Length && !IsJapaneseCharacter(text[i]))
+                {
+                    i++;
+                }
+
+                var run = text.Substring(start, i - start);
+
+                // Ellipses and dashes that close the Japanese sentence belong
+                // to it, even though they are not Japanese characters.
+                var lead = 0;
+                while (lead < run.Length && IsJapaneseSentenceTail(run[lead]))
+                {
+                    lead++;
+                }
+
+                var rest = run.Substring(lead);
+                var afterSentence = lead > 0 || IsSentenceEnd(lastJapanese);
+                var isEnglish = lastJapanese != '\0' &&
+                                (WordCount(rest) >= 3 || (afterSentence && WordCount(rest) >= 1));
+
+                if (isEnglish)
+                {
+                    jp.Append(run, 0, lead);
+                    en.Add(rest);
+                }
+                else
+                {
+                    jp.Append(run);
+                }
+            }
+
+            japanese = jp.ToString().Replace("\r", string.Empty).Replace("\n", string.Empty).Trim();
+            english = NormalizeEnglish(string.Join(" ", en));
+        }
+
+        /// <summary>The Japanese of a line, with any official English taken off.</summary>
+        public static string JapanesePart(string text)
+        {
+            Split(text, out var japanese, out _);
+            return japanese;
+        }
+
+        /// <summary>The game's wrapping turned into single spaces.</summary>
+        public static string NormalizeEnglish(string text)
+        {
+            var value = (text ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ');
+            return Regex.Replace(value, " {2,}", " ").Trim();
+        }
+
+        private static bool IsJapaneseCharacter(char c)
+        {
+            return (c >= '\u3000' && c <= '\u30FF') || (c >= '\u31F0' && c <= '\u31FF') ||
+                   (c >= '\u3400' && c <= '\u4DBF') || (c >= '\u4E00' && c <= '\u9FFF') ||
+                   (c >= '\uF900' && c <= '\uFAFF') || (c >= '\uFF01' && c <= '\uFF9F');
+        }
+
+        private static bool IsSentenceEnd(char c)
+        {
+            return "。！？」』）】〉》．…‥".IndexOf(c) >= 0;
+        }
+
+        private static bool IsJapaneseSentenceTail(char c)
+        {
+            return c == '\u2026' || c == '\u2025' || c == '\u2015' || c == '\u2500' || c == '\u2014';
+        }
+
+        private static int WordCount(string run)
+        {
+            var words = 0;
+            var inWord = false;
+            foreach (var c in run)
+            {
+                if (char.IsLetter(c))
+                {
+                    if (!inWord)
+                    {
+                        words++;
+                    }
+
+                    inWord = true;
+                }
+                else if (c != '\'' && c != '\u2019' && c != '-')
+                {
+                    inWord = false;
+                }
+            }
+
+            return words;
         }
 
         public static bool IsOfficialEnglishCode(string chatCode)
