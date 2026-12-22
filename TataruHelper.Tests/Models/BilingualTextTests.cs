@@ -183,7 +183,8 @@ namespace TataruHelper.Tests
 
             Assert.That(lines.Select(l => l.Code), Is.EqualTo(new[] { "003D", "F0EN" }));
             Assert.That(lines[0].Line, Does.EndWith("おかえりなさい、Grimnir。試練は無事に終えられたようですね。"));
-            Assert.That(lines[1].Line, Does.EndWith("Welcome back, Grimnir. It would seem you have successfully completed the trial."));
+            // No speaker name: the game's dialogue box already shows it.
+            Assert.That(lines[1].Line, Is.EqualTo("Welcome back, Grimnir. It would seem you have successfully completed the trial."));
         }
 
         [Test]

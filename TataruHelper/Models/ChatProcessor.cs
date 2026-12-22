@@ -264,7 +264,11 @@ namespace FFXIVTataruHelper
             nickName = CrossWorldNames.Mark(nickName, KnownWorlds);
 
             var said = CrossWorldNames.Show(result.Text, crossWorldNames);
-            var line = nickName.Length > 0 ? nickName + " " + said : said;
+
+            // Custom build: the game's dialogue box already shows the speaker's
+            // name, so story dialogue is shown without it. The name still goes
+            // with the result (SpeakerName) and into the AI context.
+            var line = nickName.Length > 0 && !BilingualText.HidesSpeaker(chatCode) ? nickName + " " + said : said;
 
             // The marker goes on the machine translation rather than the
             // hand-made one: in story dialogue the hand-made answer is the

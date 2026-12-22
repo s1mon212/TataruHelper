@@ -158,6 +158,15 @@ namespace FFXIVTataruHelper
             return words;
         }
 
+        /// <summary>
+        /// Story dialogue: shown without the speaker's name, which the game's
+        /// dialogue box already shows.
+        /// </summary>
+        public static bool HidesSpeaker(string chatCode)
+        {
+            return string.Equals(chatCode, "003D", StringComparison.OrdinalIgnoreCase) || IsOfficialEnglishCode(chatCode);
+        }
+
         public static bool IsOfficialEnglishCode(string chatCode)
         {
             return string.Equals(chatCode, OfficialEnglishCode, StringComparison.OrdinalIgnoreCase);

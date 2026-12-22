@@ -276,9 +276,11 @@ namespace FFXIVTataruHelper.Services.GameMemory
             _ready.Add(new ChatLogItem { Code = chatCode, Line = line, TimeStamp = now });
         }
 
+        // The official English goes without the speaker's name: the game's
+        // dialogue box already shows it.
         private void AddOfficial(string speaker, string english, DateTime now)
         {
-            var line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(speaker, english.Trim());
+            var line = SharlayanGameMemoryGateway.BuildRealtimeDialogLine(string.Empty, english.Trim());
             if (line.Length == 0)
             {
                 return;
