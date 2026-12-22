@@ -285,7 +285,13 @@ namespace FFXIVTataruHelper
                 if (_ChatWindowViewModel.IsHiddenByUser == false)
                     _TextArrivedTime = DateTime.UtcNow;
 
-                ShowTranslatedText(text, textColor, speaker, timeStamp, ea.ChatMessage.Text);
+                // Custom build: the official English and system messages are
+                // never put over the game's dialogue box. Without this, the
+                // window showing the official English could take the copy
+                // (the first window to show a line holds it), and a system
+                // message replaced the story line it was showing.
+                var overlaySource = IsKeptOffTheOverlay(ea.ChatMessage.Code) ? null : ea.ChatMessage.Text;
+                ShowTranslatedText(text, textColor, speaker, timeStamp, overlaySource, overlaySource != null);
 
                 if (_ChatWindowViewModel.IsHiddenByUser == false)
                     _TextArrivedTime = DateTime.UtcNow;
@@ -527,9 +533,15 @@ namespace FFXIVTataruHelper
             });
         }
 
+        private static bool IsKeptOffTheOverlay(string chatCode)
+        {
+            return BilingualText.IsOfficialEnglishCode(chatCode) ||
+                   string.Equals(chatCode, "0039", StringComparison.OrdinalIgnoreCase);
+        }
+
         void ShowTranslatedText(
             string translatedMsg, Color color, string speaker = "", DateTime timeStamp = default(DateTime),
-            string sourceLine = null)
+            string sourceLine = null, bool toOverlay = true)
         {
             try
             {
@@ -539,7 +551,10 @@ namespace FFXIVTataruHelper
                     ChatRtb.Document.Blocks.Clear();
                 }
 
-                EnsureDialogueOverlay()?.SetLine(speaker, translatedMsg, sourceLine);
+                if (toOverlay)
+                {
+                    EnsureDialogueOverlay()?.SetLine(speaker, translatedMsg, sourceLine);
+                }
 
                 Paragraph paragraph = _paragraphBuilder.BuildMessageParagraph(
                     translatedMsg, color, speaker, timeStamp);

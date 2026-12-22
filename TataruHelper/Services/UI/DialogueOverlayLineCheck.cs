@@ -46,8 +46,39 @@ namespace FFXIVTataruHelper.Services.UI
             }
 
             var gameKey = KeyOf(gameLine);
-            return gameKey.Length == 0 ||
-                   string.Equals(gameKey, shownKey, StringComparison.Ordinal);
+            if (gameKey.Length == 0 || string.Equals(gameKey, shownKey, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            // Custom build: a bilingual page shows the Japanese with the
+            // official English straight after it, but only the Japanese was
+            // translated. And a line that runs over several pages was
+            // translated whole, while the game shows one page of it at a time.
+            // So the page belongs to the copy when its Japanese is the
+            // translated line or a piece of it. Very short pages ("はい。")
+            // must match exactly, so they don't pick up an earlier line that
+            // happens to contain them.
+            if (!FFXIVTataruHelper.BilingualText.ContainsJapanese(gameKey))
+            {
+                return false;
+            }
+
+            var japanese = FFXIVTataruHelper.BilingualText.JapanesePart(gameKey);
+            if (japanese.Length == 0)
+            {
+                return false;
+            }
+
+            return string.Equals(japanese, shownKey, StringComparison.Ordinal) ||
+                   (japanese.Length >= MinimumPieceLength &&
+                    shownKey.IndexOf(japanese, StringComparison.Ordinal) >= 0);
         }
+
+        /// <summary>
+        /// Custom build: the shortest page that may count as a piece of a
+        /// longer translated line.
+        /// </summary>
+        internal const int MinimumPieceLength = 4;
     }
 }

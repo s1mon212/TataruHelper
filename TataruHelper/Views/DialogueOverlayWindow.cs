@@ -522,7 +522,10 @@ namespace FFXIVTataruHelper
             var translated = gameLine.Length == 0 ||
                              DialogueOverlayLineCheck.IsCurrent(_shownLineKey, gameLine);
 
-            var shownSpeaker = translated ? _speakerText : _memoryReader.CurrentDialogueSpeaker;
+            // Custom build: story lines reach the chat window without the
+            // speaker's name (the game's box shows it), so the copy, which
+            // covers that box, takes the name from the game.
+            var shownSpeaker = translated && _speakerText.Length > 0 ? _speakerText : _memoryReader.CurrentDialogueSpeaker;
             var shownLine = translated ? _lineText : WordsOf(gameLine, _memoryReader.CurrentDialogueSpeaker);
             var whole = translated ? _wholeText : gameLine;
 

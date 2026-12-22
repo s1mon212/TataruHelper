@@ -67,6 +67,53 @@ namespace TataruHelper.Tests.Services.UI
                 "the line read off the screen and the line through the translator render the words the same");
         }
 
+        // Custom build: Japanese pages with the official English after them,
+        // and lines translated whole that the game shows page by page.
+
+        [Test]
+        public void ABilingualPage_IsCurrent_ForItsTranslatedJapanese()
+        {
+            var shownKey = DialogueOverlayLineCheck.KeyOf("Cid:ようこそ、冒険者。");
+
+            Assert.That(
+                DialogueOverlayLineCheck.IsCurrent(shownKey, "Cid:ようこそ、冒険者。\nWelcome, adventurer."),
+                Is.True,
+                "only the Japanese was translated; the official English after it is not part of the line");
+        }
+
+        [Test]
+        public void ThePageOfALongLine_IsCurrent_ForTheWholeTranslatedLine()
+        {
+            var shownKey = DialogueOverlayLineCheck.KeyOf("Alphinaud:冒険者よ、ようこそ。ここは森の都グリダニアだ。");
+
+            Assert.That(
+                DialogueOverlayLineCheck.IsCurrent(shownKey, "Alphinaud:ここは森の都\nグリダニアだ。"),
+                Is.True,
+                "the line was translated whole and the game shows its last page");
+        }
+
+        [Test]
+        public void AVeryShortPage_IsNotCurrent_ForALongerLineThatContainsIt()
+        {
+            var shownKey = DialogueOverlayLineCheck.KeyOf("Cid:そうか。はい。");
+
+            Assert.That(
+                DialogueOverlayLineCheck.IsCurrent(shownKey, "Cid:はい。"),
+                Is.False,
+                "a short reply is a new line, not a piece of the last one");
+        }
+
+        [Test]
+        public void AnotherJapaneseLine_IsNotCurrent()
+        {
+            var shownKey = DialogueOverlayLineCheck.KeyOf("Cid:ようこそ、冒険者。");
+
+            Assert.That(
+                DialogueOverlayLineCheck.IsCurrent(shownKey, "Cid:また会おう、冒険者。\nUntil we meet again."),
+                Is.False,
+                "the game has moved on to another line");
+        }
+
         [Test]
         public void TheKeyOfASpeakerLine_IsTheWordsWithoutTheSpeaker()
         {
