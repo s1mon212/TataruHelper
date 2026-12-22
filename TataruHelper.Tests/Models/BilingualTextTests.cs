@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 using FFXIVTataruHelper;
@@ -124,6 +125,76 @@ namespace TataruHelper.Tests
             };
 
             Assert.That(TalkAddonRealtimeReader.DecodeGameString(data, 0, data.Length), Is.EqualTo("「古樫の高堂」"));
+        }
+
+        private static BilingualDialogue Table()
+        {
+            return new BilingualDialogue(new[]
+            {
+                new KeyValuePair<string, string>(
+                    BilingualDialogue.KeyOf("単なる癒し手でも、破壊者でもない。その力を最大限に引き出す、これぞ幻術士の神髄といえましょう。"),
+                    "More than simply healers, yet not true dealers of destruction, conjurers realize their full potential."),
+                new KeyValuePair<string, string>(
+                    BilingualDialogue.KeyOf("おかえりなさい、。試練は無事に終えられたようですね。"),
+                    "Welcome back, {m2C}. It would seem you have successfully completed the trial."),
+                new KeyValuePair<string, string>(
+                    BilingualDialogue.KeyOf("我々は何が起きても動じぬよう、備えておかねばならない。"),
+                    "We must be prepared for anything, {m08} friend."),
+            });
+        }
+
+        [Test]
+        public void TheTable_FindsALine_WhateverThePunctuationAndWrapping()
+        {
+            Assert.That(Table().TryFind("単なる癒し手でも破壊者でもない その力を最大限に引き出す これぞ幻術士の神髄といえましょう",
+                out var english), Is.True);
+            Assert.That(english, Does.StartWith("More than simply healers"));
+        }
+
+        [Test]
+        public void TheTable_PutsThePlayersName_WhereTheEnglishHasIt()
+        {
+            Assert.That(Table().TryFind("おかえりなさい、Grimnir。試練は無事に終えられたようですね。", out var english), Is.True);
+            Assert.That(english, Is.EqualTo("Welcome back, Grimnir. It would seem you have successfully completed the trial."));
+        }
+
+        [Test]
+        public void TheTable_AcceptsANearLine_AndMarksWordsItCannotKnow()
+        {
+            // On screen the game has filled in a word the table leaves out.
+            Assert.That(Table().TryFind("我々は何が起きても彼女と動じぬよう、備えておかねばならない。", out var english), Is.True);
+            Assert.That(english, Is.EqualTo("We must be prepared for anything, … friend."));
+        }
+
+        [Test]
+        public void TheTable_DoesNotGuess_ForAnUnknownLine()
+        {
+            Assert.That(Table().TryFind("まったく関係のない台詞がここにあります。", out _), Is.False);
+        }
+
+        [Test]
+        public void Assembler_TakesTheEnglishFromTheTable_ForAJapaneseOnlyPage()
+        {
+            var assembler = new BilingualLineAssembler(Table());
+            var now = new DateTime(2026, 12, 22, 18, 30, 0);
+
+            assembler.Accept("003D", "E-Sumi-Yan", "おかえりなさい、Grimnir。試練は無事に\n終えられたようですね。", now);
+            var lines = assembler.TakeReady(now);
+
+            Assert.That(lines.Select(l => l.Code), Is.EqualTo(new[] { "003D", "F0EN" }));
+            Assert.That(lines[0].Line, Does.EndWith("おかえりなさい、Grimnir。試練は無事に終えられたようですね。"));
+            Assert.That(lines[1].Line, Does.EndWith("Welcome back, Grimnir. It would seem you have successfully completed the trial."));
+        }
+
+        [Test]
+        public void Assembler_StillHoldsAPage_TheTableDoesNotKnow()
+        {
+            var assembler = new BilingualLineAssembler(Table());
+            var now = new DateTime(2026, 12, 22, 18, 30, 0);
+
+            assembler.Accept("003D", "Someone", "まったく関係のない台詞が", now);
+
+            Assert.That(assembler.TakeReady(now), Is.Empty);
         }
     }
 }

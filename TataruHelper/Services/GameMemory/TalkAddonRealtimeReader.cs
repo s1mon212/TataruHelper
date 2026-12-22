@@ -2148,9 +2148,9 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 LogPayloadOnce(data, i, payloadEnd);
 
                 // Custom build: the line-break payload (02 10 01 03) becomes a real
-                // line break. XivAlexander puts one between the Japanese line and
-                // the official English; dropped, the two run together and the
-                // bilingual split cannot find where the Japanese ends.
+                // line break. These are the game's own wrapping inside the text,
+                // not a separator between the Japanese and the English (see
+                // BilingualText.Split); kept so wrapped English gets its space.
                 if (IsLineBreakPayload(data, i, payloadEnd))
                 {
                     if (written < cleaned.Length)

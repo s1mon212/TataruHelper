@@ -56,6 +56,25 @@ namespace FFXIVTataruHelper.Services.GameMemory
         // The speaker whose official English may still continue on the next page.
         private string _englishSpeaker;
 
+        // The English for _englishSpeaker's line came from the table, whole:
+        // English shown on a later page of the same line is not shown again.
+        private bool _englishFromTable;
+
+        // Custom build: the official English of quest and cutscene lines, which
+        // the dialogue box shows in Japanese only.
+        private readonly BilingualDialogue _dialogue;
+
+        public BilingualLineAssembler()
+            : this(BilingualDialogue.Shared)
+        {
+        }
+
+        public BilingualLineAssembler(BilingualDialogue dialogue)
+        {
+            _dialogue = dialogue;
+            _dialogue?.Preload();
+        }
+
         /// <summary>
         /// Takes one page as read from the dialogue window.
         /// </summary>
@@ -87,12 +106,32 @@ namespace FFXIVTataruHelper.Services.GameMemory
             if (BilingualText.ContainsJapanese(pageText))
             {
                 _englishSpeaker = null;
+                _englishFromTable = false;
 
                 // The English follows the Japanese with nothing between them;
                 // the line breaks in the page are only the game's wrapping.
                 BilingualText.Split(pageText, out var pageJapanese, out var english);
                 if (english.Length == 0)
                 {
+                    // Quest and cutscene lines are shown without English: the
+                    // table has it. A line is complete when the table knows
+                    // it, joined with what is held or on its own.
+                    var joined = _heldJapanese.ToString() + pageJapanese;
+                    if (_dialogue != null && _dialogue.TryFind(joined, out var fromTable))
+                    {
+                        var heldCode = _heldCode.Length > 0 ? _heldCode : chatCode;
+                        ClearHeld();
+                        AddStoryWithTableEnglish(heldCode, speaker, joined, fromTable, now);
+                        return;
+                    }
+
+                    if (_heldJapanese.Length > 0 && _dialogue != null && _dialogue.TryFind(pageJapanese, out fromTable))
+                    {
+                        ReleaseHeld(now);
+                        AddStoryWithTableEnglish(chatCode, speaker, pageJapanese, fromTable, now);
+                        return;
+                    }
+
                     if (_heldJapanese.Length == 0)
                     {
                         _heldSpeaker = speaker;
@@ -121,6 +160,12 @@ namespace FFXIVTataruHelper.Services.GameMemory
 
             if (_englishSpeaker != null && string.Equals(_englishSpeaker, speaker, StringComparison.Ordinal))
             {
+                if (_englishFromTable)
+                {
+                    // Already shown whole, from the table.
+                    return;
+                }
+
                 // The rest of the official English, carried over from the last page.
                 AddOfficial(string.Empty, BilingualText.NormalizeEnglish(pageText), now);
                 return;
@@ -191,8 +236,26 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 return;
             }
 
-            AddStory(_heldCode, _heldSpeaker, _heldJapanese.ToString(), now);
+            var japanese = _heldJapanese.ToString();
+            if (_dialogue != null && _dialogue.TryFind(japanese, out var fromTable))
+            {
+                var code = _heldCode;
+                var speaker = _heldSpeaker;
+                ClearHeld();
+                AddStoryWithTableEnglish(code, speaker, japanese, fromTable, now);
+                return;
+            }
+
+            AddStory(_heldCode, _heldSpeaker, japanese, now);
             ClearHeld();
+        }
+
+        private void AddStoryWithTableEnglish(string code, string speaker, string japanese, string english, DateTime now)
+        {
+            AddStory(code, speaker, japanese, now);
+            AddOfficial(speaker, english, now);
+            _englishSpeaker = speaker;
+            _englishFromTable = true;
         }
 
         private void ClearHeld()
