@@ -72,7 +72,9 @@ namespace TataruHelper.Tests.Services.UI
         public void TheSmallestSize_IsRespected()
         {
             var face = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-            var words = new string('x', 2000);
+            // Many short words, so the text wraps onto far more lines than fit;
+            // one long unbroken word stays on a single line and always fits.
+            var words = string.Join(" ", System.Linq.Enumerable.Repeat("word", 400));
 
             var size = DialogueOverlayFit.LargestThatFits(words, new Size(200, 40), face, 1.0, 30, 1.25, 14);
 
