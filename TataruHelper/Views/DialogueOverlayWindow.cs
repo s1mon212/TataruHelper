@@ -882,6 +882,12 @@ namespace FFXIVTataruHelper
         /// </summary>
         private void LayOutWindow(Rect rect)
         {
+            // Custom build: font, sizes, spacing and margins come from
+            // overlay_style.json (DialogueOverlayStyle), tunable while running.
+            var style = DialogueOverlayStyle.Current;
+            _speaker.FontFamily = new FontFamily(
+                string.IsNullOrEmpty(style.SpeakerFontFamily) ? style.FontFamily : style.SpeakerFontFamily);
+
             // The name, at the size and in the place the game draws its own.
             // Measured off a live client on 9 September, from a box 680 by 180
             // with "Crystal Exarch" on it: the name starts 0.094 across and
@@ -890,7 +896,7 @@ namespace FFXIVTataruHelper
             // It was drawn a thirtieth of the box higher than that, which is
             // six pixels - enough for the English name to show underneath the
             // Russian one rather than behind it.
-            _speaker.FontSize = Math.Max(10, rect.Height * 0.098);
+            _speaker.FontSize = Math.Max(10, rect.Height * style.SpeakerSize);
 
             // The strip is given room past the name for the fade to happen in.
             // Sized to the name alone it ended in a hard edge a few pixels
@@ -914,8 +920,25 @@ namespace FFXIVTataruHelper
             // the tail of a long reply was reported to be, out of the box and
             // unreadable.
             _line.Margin = new Thickness(
-                rect.Width * 0.091, rect.Height * 0.233, rect.Width * 0.091, rect.Height * 0.207);
-            _line.FontSize = FitToTheBox(rect, Math.Max(10, rect.Height * 0.098));
+                rect.Width * style.MarginLeft, rect.Height * style.MarginTop,
+                rect.Width * style.MarginRight, rect.Height * style.MarginBottom);
+            _line.FontFamily = new FontFamily(style.FontFamily);
+            _line.FontWeight = style.FontWeight;
+            var size = FitToTheBox(
+                rect, Math.Max(9, rect.Height * style.TextSize), style.LineSpacing,
+                Math.Max(8, rect.Height * style.SmallestTextSize));
+            _line.FontSize = size;
+            _line.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            _line.LineHeight = size * style.LineSpacing;
+
+            if (_presentation.IsDressedFor(DialogueSurface.Window))
+            {
+                var ink = _line.Foreground as SolidColorBrush;
+                if (ink == null || ink.Color != style.TextColor)
+                {
+                    _line.Foreground = new SolidColorBrush(style.TextColor);
+                }
+            }
         }
 
         /// <summary>
@@ -932,6 +955,9 @@ namespace FFXIVTataruHelper
         private void LayOutSubtitle(Rect rect)
         {
             _line.Margin = new Thickness(rect.Width * 0.10, 0, rect.Width * 0.10, 0);
+            _line.FontFamily = new FontFamily(DialogueOverlayStyle.Current.FontFamily);
+            _line.LineStackingStrategy = LineStackingStrategy.MaxHeight;
+            _line.LineHeight = double.NaN;
             _line.FontSize = FitToTheBox(rect, Math.Max(12, rect.Height * 0.26));
         }
 
@@ -939,7 +965,7 @@ namespace FFXIVTataruHelper
         /// The line at the largest size that still fits the box, worked out
         /// against what is actually going to be drawn.
         /// </summary>
-        private double FitToTheBox(Rect rect, double wanted)
+        private double FitToTheBox(Rect rect, double wanted, double lineSpacing = 0, double smallest = 0)
         {
             var room = new Size(
                 rect.Width - _line.Margin.Left - _line.Margin.Right,
@@ -950,7 +976,9 @@ namespace FFXIVTataruHelper
                 room,
                 new Typeface(_line.FontFamily, _line.FontStyle, _line.FontWeight, _line.FontStretch),
                 VisualTreeHelper.GetDpi(this).PixelsPerDip,
-                wanted);
+                wanted,
+                lineSpacing,
+                smallest);
         }
 
 

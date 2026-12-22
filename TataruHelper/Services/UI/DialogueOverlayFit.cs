@@ -40,6 +40,23 @@ namespace FFXIVTataruHelper.Services.UI
         public static double LargestThatFits(
             string words, Size room, Typeface typeface, double pixelsPerDip, double wanted)
         {
+            return LargestThatFits(words, room, typeface, pixelsPerDip, wanted, 0, SmallestReadable);
+        }
+
+        /// <summary>
+        /// Custom build: as above, with the line spacing the text will be drawn
+        /// with (a multiple of the size; 0 for the font's own) and the smallest
+        /// size it may shrink to.
+        /// </summary>
+        public static double LargestThatFits(
+            string words, Size room, Typeface typeface, double pixelsPerDip, double wanted,
+            double lineSpacing, double smallest)
+        {
+            if (!(smallest > 0))
+            {
+                smallest = SmallestReadable;
+            }
+
             if (string.IsNullOrEmpty(words) || typeface == null ||
                 room.Width <= 1 || room.Height <= 1 || !(wanted > 0))
             {
@@ -53,9 +70,9 @@ namespace FFXIVTataruHelper.Services.UI
 
             var size = wanted;
 
-            for (var attempt = 0; attempt < MostAttempts && size > SmallestReadable; attempt++)
+            for (var attempt = 0; attempt < MostAttempts && size > smallest; attempt++)
             {
-                if (Fits(words, room, typeface, pixelsPerDip, size))
+                if (Fits(words, room, typeface, pixelsPerDip, size, lineSpacing))
                 {
                     return size;
                 }
@@ -63,10 +80,10 @@ namespace FFXIVTataruHelper.Services.UI
                 size *= StepDown;
             }
 
-            return Math.Max(SmallestReadable, size);
+            return Math.Max(smallest, size);
         }
 
-        private static bool Fits(string words, Size room, Typeface typeface, double pixelsPerDip, double size)
+        private static bool Fits(string words, Size room, Typeface typeface, double pixelsPerDip, double size, double lineSpacing)
         {
             var laid = new FormattedText(
                 words,
@@ -79,6 +96,11 @@ namespace FFXIVTataruHelper.Services.UI
             {
                 MaxTextWidth = room.Width
             };
+
+            if (lineSpacing > 0)
+            {
+                laid.LineHeight = size * lineSpacing;
+            }
 
             return laid.Height <= room.Height;
         }
