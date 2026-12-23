@@ -27,6 +27,67 @@ namespace FFXIVTataruHelper
             "[\u3000-\u303F\u3040-\u309F\u30A0-\u30FF\u31F0-\u31FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF01-\uFF60\uFF61-\uFF9F]",
             RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+        private static volatile string _playerName = string.Empty;
+
+        /// <summary>
+        /// The player character's name as the game shows it ("First Last"),
+        /// set once Tataru has read it from the game. The game writes it in
+        /// Latin letters inside Japanese lines, and often straight after a
+        /// sentence end and a line break (お名前は……⏎Grimnirさん), where it
+        /// would otherwise be taken for the start of the official English.
+        /// </summary>
+        public static string PlayerName
+        {
+            get => _playerName;
+            set => _playerName = (value ?? string.Empty).Trim();
+        }
+
+        /// <summary>
+        /// Part of the player's name: 0 for the whole name, 1 for the first
+        /// name, 2 for the last name. Empty when not known.
+        /// </summary>
+        public static string PlayerNamePart(int part)
+        {
+            var name = PlayerName;
+            if (part <= 0 || name.Length == 0)
+            {
+                return name;
+            }
+
+            var parts = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return part <= parts.Length ? parts[part - 1] : string.Empty;
+        }
+
+        private static bool IsPlayerName(string run)
+        {
+            var name = PlayerName;
+            if (name.Length == 0)
+            {
+                return false;
+            }
+
+            var text = Regex.Replace(run.Replace('\r', ' ').Replace('\n', ' '), " {2,}", " ").Trim();
+            if (text.Length == 0)
+            {
+                return false;
+            }
+
+            if (string.Equals(text, name, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            foreach (var part in name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (string.Equals(text, part, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public static bool ContainsJapanese(string text)
         {
             return !string.IsNullOrEmpty(text) && JapaneseCharacter.IsMatch(text);
@@ -47,7 +108,8 @@ namespace FFXIVTataruHelper
         /// Japanese - the player's name, an ID - stays with the Japanese, and
         /// so does Latin text inside Japanese brackets, whatever its length:
         /// names the game shows in English inside a Japanese line
-        /// (「Blazehorn Monabb Chah」が…).
+        /// (「Blazehorn Monabb Chah」が…). The player's own name (see
+        /// <see cref="PlayerName"/>) also stays, wherever it stands.
         /// The Japanese comes back with the game's wrapping removed; the
         /// English with its wrapping turned into single spaces. Either can be
         /// empty.
@@ -91,7 +153,7 @@ namespace FFXIVTataruHelper
                 var insideBrackets = lead == 0 &&
                                      (IsOpeningBracket(lastJapanese) ||
                                       (i < text.Length && IsClosingBracket(text[i])));
-                var isEnglish = lastJapanese != '\0' && !insideBrackets &&
+                var isEnglish = lastJapanese != '\0' && !insideBrackets && !IsPlayerName(rest) &&
                                 (WordCount(rest) >= 3 || (afterSentence && WordCount(rest) >= 1));
 
                 if (isEnglish)

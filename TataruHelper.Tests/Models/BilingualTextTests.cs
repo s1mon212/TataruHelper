@@ -212,6 +212,86 @@ namespace TataruHelper.Tests
             Assert.That(lines[1].Line, Is.EqualTo("Welcome back, Grimnir. It would seem you have successfully completed the trial."));
         }
 
+        // Custom build, 24 Dec 2026: the player's name right after a sentence
+        // end and a line break (Skaetswys, BanKob001) was taken for English.
+
+        [Test]
+        public void ThePlayersName_AfterASentenceEnd_StaysWithTheJapanese()
+        {
+            var before = BilingualText.PlayerName;
+            try
+            {
+                BilingualText.PlayerName = "Grimnir Tempest";
+
+                BilingualText.Split("冒険者さん……えーと、お名前は……\nGrimnirさんっていうんですね。", out var japanese, out var english);
+
+                Assert.That(japanese, Is.EqualTo("冒険者さん……えーと、お名前は……Grimnirさんっていうんですね。"));
+                Assert.That(english, Is.Empty);
+
+                BilingualText.Split("……やっぱり。\nTempestさんも、そう思いますよね？", out japanese, out english);
+                Assert.That(japanese, Does.Contain("Tempestさんも"));
+                Assert.That(english, Is.Empty);
+            }
+            finally
+            {
+                BilingualText.PlayerName = before;
+            }
+        }
+
+        [Test]
+        public void OfficialEnglish_ThatStartsWithThePlayersName_IsStillEnglish()
+        {
+            var before = BilingualText.PlayerName;
+            try
+            {
+                BilingualText.PlayerName = "Grimnir Tempest";
+
+                BilingualText.Split("見事だ、Grimnir。Grimnir, that was well done.", out var japanese, out var english);
+
+                Assert.That(japanese, Is.EqualTo("見事だ、Grimnir。"));
+                Assert.That(english, Is.EqualTo("Grimnir, that was well done."));
+            }
+            finally
+            {
+                BilingualText.PlayerName = before;
+            }
+        }
+
+        [Test]
+        public void NameCodes_AreFilledFromThePlayersRealName()
+        {
+            var before = BilingualText.PlayerName;
+            try
+            {
+                BilingualText.PlayerName = "Grimnir Tempest";
+
+                Assert.That(BilingualDialogue.FillCodes("{name:1}, was it?", "お名前はさん"), Is.EqualTo("Grimnir, was it?"));
+                Assert.That(BilingualDialogue.FillCodes("Well met, {name:2}.", "x"), Is.EqualTo("Well met, Tempest."));
+                Assert.That(BilingualDialogue.FillCodes("You are {name}.", "x"), Is.EqualTo("You are Grimnir Tempest."));
+                Assert.That(BilingualDialogue.FillCodes("Come along, {m2C}?", "さん"), Is.EqualTo("Come along, Grimnir?"));
+            }
+            finally
+            {
+                BilingualText.PlayerName = before;
+            }
+        }
+
+        [Test]
+        public void NameCodes_FallBackToTheNameOnScreen_WhenTheRealNameIsNotKnown()
+        {
+            var before = BilingualText.PlayerName;
+            try
+            {
+                BilingualText.PlayerName = string.Empty;
+
+                Assert.That(BilingualDialogue.FillCodes("{name:1}, was it?", "お名前はGrimnirさん"), Is.EqualTo("Grimnir, was it?"));
+            }
+            finally
+            {
+                BilingualText.PlayerName = before;
+            }
+        }
+
         [Test]
         public void Assembler_StillHoldsAPage_TheTableDoesNotKnow()
         {

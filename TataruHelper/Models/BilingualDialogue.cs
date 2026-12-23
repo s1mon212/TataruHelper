@@ -33,6 +33,11 @@ namespace FFXIVTataruHelper
         // Codes the game fills in. 2C is the player's name; the rest (gender
         // choices, numbers, titles) can't be known here and are shown as "…".
         private static readonly Regex Code = new Regex(@"\{m([0-9A-F]{2})\}", RegexOptions.Compiled);
+
+        // Custom build: the player's name as the table now records it -
+        // {name} for the whole name, {name:1} for the first name, {name:2}
+        // for the last name (the game's own Split index).
+        private static readonly Regex NameCode = new Regex(@"\{name(?::(\d))?\}", RegexOptions.Compiled);
         private static readonly Regex LatinName = new Regex(@"[A-Za-z][A-Za-z'\-]*(?: [A-Za-z][A-Za-z'\-]*)?",
             RegexOptions.Compiled);
 
@@ -139,14 +144,23 @@ namespace FFXIVTataruHelper
         /// </summary>
         internal static string FillCodes(string english, string japanese)
         {
-            if (english.IndexOf("{m", StringComparison.Ordinal) < 0)
+            if (english.IndexOf("{m", StringComparison.Ordinal) < 0 &&
+                english.IndexOf("{name", StringComparison.Ordinal) < 0)
             {
                 return english;
             }
 
             var name = LatinName.Match(japanese ?? string.Empty);
-            var filled = Code.Replace(english, m =>
-                m.Groups[1].Value == "2C" && name.Success ? name.Value : "…");
+            var filled = NameCode.Replace(english, m =>
+            {
+                var part = m.Groups[1].Success ? m.Groups[1].Value[0] - '0' : 0;
+                var real = BilingualText.PlayerNamePart(part);
+                return real.Length > 0 ? real : name.Success ? name.Value : "…";
+            });
+            filled = Code.Replace(filled, m =>
+                m.Groups[1].Value == "2C" && BilingualText.PlayerNamePart(1).Length > 0
+                    ? BilingualText.PlayerNamePart(1)
+                    : m.Groups[1].Value == "2C" && name.Success ? name.Value : "…");
             return Regex.Replace(filled, "(?:… ?){2,}", "… ").Trim();
         }
 

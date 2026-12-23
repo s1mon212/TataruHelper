@@ -72,6 +72,9 @@ namespace FFXIVTataruHelper.Services.UI
             _ffMemoryReader.PlayerNameResolved = (name, isFeminine) =>
             {
                 tataruModel.WebTranslator.PlayerName = name;
+                // Custom build: kept with the Japanese, and filled into the
+                // official English (BilingualText, BilingualDialogue).
+                BilingualText.PlayerName = name;
                 tataruModel.WebTranslator.PlayerIsFeminine = isFeminine;
 
                 // The same moment tells us which game is being read, and the
