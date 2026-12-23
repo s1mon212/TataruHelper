@@ -190,6 +190,13 @@ namespace FFXIVTataruHelper
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
 
+            // Custom build: DialogueFrame.png is now only the parchment of the
+            // game's own frame, over the area where the game draws its text
+            // (0.085-0.915 across, 0.225-0.745 down, fading out just past it).
+            // The game's frame, name and box variants (the spiked shouting box)
+            // all show around it untouched, and a few pixels of misalignment
+            // land on plain parchment instead of on a rim.
+            //
             // The game's own frame, lifted from it: the shape has notches, a
             // shadow and an embossed rim that a drawn rectangle only ever
             // approximates. Stretched whole rather than cut into corners and
