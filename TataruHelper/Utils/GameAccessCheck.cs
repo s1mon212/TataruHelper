@@ -8,15 +8,17 @@ namespace FFXIVTataruHelper.Utils
     /// Custom build: whether the game that is already running can be read
     /// without administrator rights, so Tataru need not ask for them.
     ///
-    /// A game started normally (by Steam or a launcher, not "as
-    /// administrator") belongs to the same user at the same level, and Windows
-    /// lets that user's other programs open it fully. Only then is the
-    /// administrator prompt skipped. With no game running yet, or a game Tataru
-    /// cannot open (one started as administrator), it asks as before.
+    /// Asks for the same access Sharlayan asks for first: read memory and
+    /// query information. Full access is refused even to a game that is not
+    /// elevated, so asking for it here always failed. If this read access
+    /// opens, Tataru can read the game and the administrator prompt is
+    /// skipped. With no game running yet, or a game started as administrator,
+    /// it asks as before.
     /// </summary>
     internal static class GameAccessCheck
     {
-        private const uint ProcessAllAccess = 0x001FFFFF;
+        // PROCESS_VM_READ | PROCESS_QUERY_INFORMATION, as Sharlayan's MemoryHandler.
+        private const uint ProcessReadAccess = 0x0010 | 0x0400;
 
         private static readonly string[] GameProcessNames = { "ffxiv_dx11" };
 
@@ -31,7 +33,7 @@ namespace FFXIVTataruHelper.Utils
                     {
                         foreach (var process in processes)
                         {
-                            var handle = OpenProcess(ProcessAllAccess, false, process.Id);
+                            var handle = OpenProcess(ProcessReadAccess, false, process.Id);
                             if (handle != IntPtr.Zero)
                             {
                                 CloseHandle(handle);
