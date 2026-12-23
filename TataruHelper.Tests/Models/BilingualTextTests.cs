@@ -33,6 +33,31 @@ namespace TataruHelper.Tests
         }
 
         [Test]
+        public void ANameInBrackets_StaysInTheJapanese_HoweverLong()
+        {
+            // 23 Dec 2026: the name came out of the Japanese and was shown as
+            // the line's official English.
+            BilingualText.Split(
+                "檻の鍵は「Blazehorn Monabb Chah」が持っている。奴は炎牙衆でも一、ニを争う実力者……強敵だ！",
+                out var japanese, out var english);
+
+            Assert.That(japanese, Is.EqualTo(
+                "檻の鍵は「Blazehorn Monabb Chah」が持っている。奴は炎牙衆でも一、ニを争う実力者……強敵だ！"));
+            Assert.That(english, Is.Empty);
+        }
+
+        [Test]
+        public void ANameInBrackets_StaysInTheJapanese_WhenTheEnglishFollows()
+        {
+            BilingualText.Split(
+                "これが「Sacred Flame of the Flame God」の力っ！Behold the power of the Sacred Flame!",
+                out var japanese, out var english);
+
+            Assert.That(japanese, Is.EqualTo("これが「Sacred Flame of the Flame God」の力っ！"));
+            Assert.That(english, Is.EqualTo("Behold the power of the Sacred Flame!"));
+        }
+
+        [Test]
         public void ThePlayersName_StaysInTheJapanese()
         {
             BilingualText.Split(

@@ -44,7 +44,10 @@ namespace FFXIVTataruHelper
         /// A stretch of Latin text is English when it comes straight after the
         /// end of a Japanese sentence (。！？」 and the like), or when it is at
         /// least three words long. Anything shorter in the middle of the
-        /// Japanese - the player's name, an ID - stays with the Japanese.
+        /// Japanese - the player's name, an ID - stays with the Japanese, and
+        /// so does Latin text inside Japanese brackets, whatever its length:
+        /// names the game shows in English inside a Japanese line
+        /// (「Blazehorn Monabb Chah」が…).
         /// The Japanese comes back with the game's wrapping removed; the
         /// English with its wrapping turned into single spaces. Either can be
         /// empty.
@@ -85,7 +88,10 @@ namespace FFXIVTataruHelper
 
                 var rest = run.Substring(lead);
                 var afterSentence = lead > 0 || IsSentenceEnd(lastJapanese);
-                var isEnglish = lastJapanese != '\0' &&
+                var insideBrackets = lead == 0 &&
+                                     (IsOpeningBracket(lastJapanese) ||
+                                      (i < text.Length && IsClosingBracket(text[i])));
+                var isEnglish = lastJapanese != '\0' && !insideBrackets &&
                                 (WordCount(rest) >= 3 || (afterSentence && WordCount(rest) >= 1));
 
                 if (isEnglish)
@@ -127,6 +133,16 @@ namespace FFXIVTataruHelper
         private static bool IsSentenceEnd(char c)
         {
             return "。！？」』）】〉》．…‥".IndexOf(c) >= 0;
+        }
+
+        private static bool IsOpeningBracket(char c)
+        {
+            return "「『（【〈《［".IndexOf(c) >= 0;
+        }
+
+        private static bool IsClosingBracket(char c)
+        {
+            return "」』）】〉》］".IndexOf(c) >= 0;
         }
 
         private static bool IsJapaneseSentenceTail(char c)
