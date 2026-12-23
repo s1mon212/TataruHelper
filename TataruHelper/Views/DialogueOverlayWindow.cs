@@ -1020,7 +1020,10 @@ namespace FFXIVTataruHelper
 
                 // Nobody is speaking a notice, and a cutscene subtitle names
                 // nobody either.
-                _plate.Visibility = subtitle || notice || choice ? Visibility.Collapsed : Visibility.Visible;
+                // Custom build: or when the style leaves the name to the game.
+                _plate.Visibility = subtitle || notice || choice || !DialogueOverlayStyle.Current.ShowSpeaker
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
 
                 _line.TextAlignment = subtitle ? TextAlignment.Center : TextAlignment.Left;
                 _line.VerticalAlignment = subtitle ? VerticalAlignment.Center : VerticalAlignment.Top;

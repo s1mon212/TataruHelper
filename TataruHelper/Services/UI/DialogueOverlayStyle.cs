@@ -33,6 +33,13 @@ namespace FFXIVTataruHelper.Services.UI
 
         public Color TextColor { get; private set; } = Color.FromRgb(0x2A, 0x24, 0x1C);
 
+        /// <summary>
+        /// Whether the copy draws its own name plate. Off, the game's own name
+        /// and the top of its frame show through: the frame picture is clear
+        /// where the game draws the name, and the plate is what covers it.
+        /// </summary>
+        public bool ShowSpeaker { get; private set; } = true;
+
         public string SpeakerFontFamily { get; private set; } = string.Empty;
 
         public double SpeakerSize { get; private set; } = 0.098;
@@ -101,6 +108,7 @@ namespace FFXIVTataruHelper.Services.UI
             s.SmallestTextSize = Number(o, "smallestTextSize", s.SmallestTextSize, 0.02, 0.3);
             s.LineSpacing = Number(o, "lineSpacing", s.LineSpacing, 0.8, 3);
             s.TextColor = Colour(Text(o, "textColor", null), s.TextColor);
+            s.ShowSpeaker = Flag(o, "showSpeaker", s.ShowSpeaker);
             s.SpeakerFontFamily = Text(o, "speakerFontFamily", s.SpeakerFontFamily);
             s.SpeakerSize = Number(o, "speakerSize", s.SpeakerSize, 0.02, 0.3);
             s.MarginLeft = Number(o, "marginLeft", s.MarginLeft, 0, 0.45);
@@ -114,6 +122,12 @@ namespace FFXIVTataruHelper.Services.UI
         {
             var t = o[key];
             return t != null && t.Type == JTokenType.String ? ((string)t).Trim() : fallback;
+        }
+
+        private static bool Flag(JObject o, string key, bool fallback)
+        {
+            var t = o[key];
+            return t != null && t.Type == JTokenType.Boolean ? t.Value<bool>() : fallback;
         }
 
         private static double Number(JObject o, string key, double fallback, double min, double max)

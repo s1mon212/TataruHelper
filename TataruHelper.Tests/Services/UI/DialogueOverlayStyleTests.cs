@@ -24,6 +24,14 @@ namespace TataruHelper.Tests.Services.UI
             Assert.That(style.LineSpacing, Is.EqualTo(1.25));
             Assert.That(style.MarginTop, Is.EqualTo(0.233));
             Assert.That(style.TextColor, Is.EqualTo(Color.FromRgb(0x2A, 0x24, 0x1C)));
+            Assert.That(style.ShowSpeaker, Is.True);
+        }
+
+        [Test]
+        public void ShowSpeaker_CanBeTurnedOff_AndOnlyByATrueOrFalse()
+        {
+            Assert.That(DialogueOverlayStyle.Parse("{\"showSpeaker\":false}").ShowSpeaker, Is.False);
+            Assert.That(DialogueOverlayStyle.Parse("{\"showSpeaker\":\"no\"}").ShowSpeaker, Is.True);
         }
 
         [Test]
