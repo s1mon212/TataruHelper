@@ -491,10 +491,6 @@ namespace FFXIVTataruHelper.FFHandlers
                                 ? WindowState.Minimized
                                 : WindowState.Normal;
 
-                            // Custom build: a borderless game window that came up
-                            // shifted off the screen goes back to the corner.
-                            GameWindowSnap.FixIfShifted(processWindowHandle);
-
                             if (isExclusionWindow)
                             {
                                 isGameWindowForeground = IsGameWindowForeground;
