@@ -38,7 +38,10 @@ namespace FFXIVTataruHelper
                 return;
             }
 
-            if (StartupElevation.IsWanted(e.Args, IsRunningAsAdministrator()))
+            // Custom build: no administrator prompt when the game is already
+            // running and can be read without it (GameAccessCheck).
+            if (StartupElevation.IsWanted(e.Args, IsRunningAsAdministrator()) &&
+                !GameAccessCheck.RunningGameIsOpenWithoutElevation())
             {
                 if (!TryRelaunchAsAdministrator(e))
                 {
