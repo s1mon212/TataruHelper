@@ -24,6 +24,9 @@ namespace Translation.Providers.DeepL
         private const string FreeEndpoint = "https://api-free.deepl.com/v2/translate";
         private const string ProEndpoint = "https://api.deepl.com/v2/translate";
 
+        private static readonly TimeSpan QuotaPause = TimeSpan.FromHours(1);
+        private static DateTime _quotaPausedUntil = DateTime.MinValue;
+
         private readonly ILogger _logger;
         private readonly ITranslationCredentialStore _credentials;
 
@@ -50,13 +53,14 @@ namespace Translation.Providers.DeepL
             var target = string.IsNullOrWhiteSpace(outLang) ? "EN" : outLang.ToUpperInvariant();
             var source = string.IsNullOrWhiteSpace(inLang) || inLang == "auto" ? null : inLang.ToUpperInvariant();
 
-            var fields = new List<KeyValuePair<string, string>>
-            {
-                new KeyValuePair<string, string>("text", sentence),
-                new KeyValuePair<string, string>("target_lang", target),
-            };
-            if (source != null)
-                fields.Add(new KeyValuePair<string, string>("source_lang", source));
+            // Custom build: after DeepL says the allowance is used up, the API is
+            // not asked again for a while; the free route stands in at once
+            // instead of after a failed request on every line.
+            if (DateTime.UtcNow < _quotaPausedUntil)
+                throw new QuotaExceededException(TranslationEngineName.DeepLApi,
+                    "DeepL API allowance used up; paused until " + _quotaPausedUntil.ToString("u") + ".");
+
+            var fields = BuildFields(sentence, target, source, DeepLContext.Current);
 
             using (var request = new HttpRequestMessage(HttpMethod.Post, endpoint))
             {
@@ -69,6 +73,9 @@ namespace Translation.Providers.DeepL
                                .ConfigureAwait(false))
                     {
                         var responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+                        if ((int)response.StatusCode == 456)
+                            _quotaPausedUntil = DateTime.UtcNow + QuotaPause;
 
                         if (response.StatusCode == (HttpStatusCode)429 || (int)response.StatusCode == 456)
                         {
@@ -101,6 +108,25 @@ namespace Translation.Providers.DeepL
                     return string.Empty;
                 }
             }
+        }
+
+        /// <summary>
+        /// The request fields. Custom build: the scene's earlier lines go in
+        /// "context" when there are any; DeepL does not translate or bill them.
+        /// </summary>
+        internal static List<KeyValuePair<string, string>> BuildFields(string sentence, string target,
+            string source, string context)
+        {
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("text", sentence),
+                new KeyValuePair<string, string>("target_lang", target),
+            };
+            if (source != null)
+                fields.Add(new KeyValuePair<string, string>("source_lang", source));
+            if (!string.IsNullOrWhiteSpace(context))
+                fields.Add(new KeyValuePair<string, string>("context", context));
+            return fields;
         }
 
         internal static string ParseTranslation(string body)

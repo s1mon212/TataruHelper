@@ -347,13 +347,24 @@ namespace FFXIVTataruHelper
             }
             else
             {
+                // Custom build: the DeepL API also gets the scene's earlier lines
+                // as context (not translated, not billed). Only that engine reads
+                // it; a stand-in still gets the plain line alone.
+                var context = translationEngine?.EngineName == TranslationEngineName.DeepLApi
+                    ? _bilingualContext.RecentText()
+                    : string.Empty;
+
                 if (Logger.RawDialogLogEnabled)
                 {
-                    Logger.WriteRawDialogLog($"BilingualPlain engine=[{translationEngine?.EngineName}] text=[{plain}]");
+                    Logger.WriteRawDialogLog($"BilingualPlain engine=[{translationEngine?.EngineName}] text=[{plain}]" +
+                        (context.Length > 0 ? $" context=[{context.Replace("\n", " | ")}]" : string.Empty));
                 }
 
-                result = await _WebTranslator.TranslateAsync(
-                    plain, translationEngine, fromLang, toLang, TranslationTextKind.Story, cancellationToken);
+                using (Translation.Providers.DeepL.DeepLContext.Use(context))
+                {
+                    result = await _WebTranslator.TranslateAsync(
+                        plain, translationEngine, fromLang, toLang, TranslationTextKind.Story, cancellationToken);
+                }
             }
 
             _bilingualContext.Remember(nickName, japaneseLine);

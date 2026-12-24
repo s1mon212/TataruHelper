@@ -286,6 +286,7 @@ namespace FFXIVTataruHelper
 
         private readonly object _sync = new object();
         private readonly Queue<string> _recent = new Queue<string>();
+        private readonly Queue<DateTime> _recentTimes = new Queue<DateTime>();
 
         public string BuildRequest(string speaker, string japaneseLine, BilingualTerms terms)
         {
@@ -333,7 +334,9 @@ namespace FFXIVTataruHelper
             return builder.ToString();
         }
 
-        public void Remember(string speaker, string japaneseLine)
+        public void Remember(string speaker, string japaneseLine) => Remember(speaker, japaneseLine, DateTime.UtcNow);
+
+        internal void Remember(string speaker, string japaneseLine, DateTime now)
         {
             var name = (speaker ?? string.Empty).Trim().TrimEnd(':', '\uFF1A').Trim();
             var entry = (name.Length > 0 ? name + ": " : string.Empty) + (japaneseLine ?? string.Empty).Trim();
@@ -341,10 +344,40 @@ namespace FFXIVTataruHelper
             lock (_sync)
             {
                 _recent.Enqueue(entry);
+                _recentTimes.Enqueue(now);
                 while (_recent.Count > LinesKept)
                 {
                     _recent.Dequeue();
+                    _recentTimes.Dequeue();
                 }
+            }
+        }
+
+        /// <summary>
+        /// Custom build: the scene's earlier lines as plain text, one per line
+        /// ("Name: line"), for the DeepL API's context field. Lines older than
+        /// <see cref="SceneGap"/> belong to another conversation and are left out.
+        /// </summary>
+        public string RecentText() => RecentText(DateTime.UtcNow);
+
+        internal static readonly TimeSpan SceneGap = TimeSpan.FromMinutes(3);
+
+        internal string RecentText(DateTime now)
+        {
+            lock (_sync)
+            {
+                var lines = _recent.ToArray();
+                var times = _recentTimes.ToArray();
+                var kept = new List<string>();
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    if (now - times[i] <= SceneGap)
+                    {
+                        kept.Add(lines[i]);
+                    }
+                }
+
+                return string.Join("\n", kept);
             }
         }
     }
