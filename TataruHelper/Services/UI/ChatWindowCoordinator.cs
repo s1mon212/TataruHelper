@@ -272,6 +272,9 @@ namespace FFXIVTataruHelper.Services.UI
                 binder.AddPropertyCouple(
                     new PropertyCouple<HotKeyCombination, HotKeyCombination>("ClearChatKeys",
                         "ClearChatKeys"));
+                binder.AddPropertyCouple(
+                    new PropertyCouple<HotKeyCombination, HotKeyCombination>("TranslationOnOffKeys",
+                        "TranslationOnOffKeys"));
                 binder.AddPropertyCouple(new PropertyCouple<List<ChatCodeViewModel>, BindingList<ChatCodeViewModel>>(
                     "ChatCodes", "ChatCodes",
                     (ref List<ChatCodeViewModel> x, ref BindingList<ChatCodeViewModel> y) =>

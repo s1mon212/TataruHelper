@@ -23,6 +23,21 @@ namespace TataruHelper.Tests
         }
 
         [Test]
+        public void TranslationOnOff_IsItsOwnHotkey_AndSurvivesACopy()
+        {
+            // Custom build: translation on/off is separate from show/hide.
+            var settings = new ChatWindowViewModelSettings();
+            settings.WinId = 3;
+            settings.TranslationOnOffKeys.AddKey(System.Windows.Input.Key.F9);
+
+            var copy = new ChatWindowViewModelSettings(settings);
+
+            Assert.That(settings.TranslationOnOffKeys.Name, Is.EqualTo("TranslationOnOffKeys3"));
+            Assert.That(settings.TranslationOnOffKeys.Name, Is.Not.EqualTo(settings.ShowHideChatKeys.Name));
+            Assert.That(copy.TranslationOnOffKeys, Is.EqualTo(settings.TranslationOnOffKeys));
+        }
+
+        [Test]
         public async Task StopAsync_PersistsPendingChanges_WhenDebounceHasNotElapsed()
         {
             var source = new FakeNotifyPropertyChanged();

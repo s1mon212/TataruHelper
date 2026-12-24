@@ -26,7 +26,8 @@ namespace FFXIVTataruHelper.ViewModel
     {
         ShowHideChatWindow = 0,
         ClickThrough = 1,
-        ClearChat = 2
+        ClearChat = 2,
+        TranslationOnOff = 3
     }
 
     public class ChatWindowViewModel : INotifyPropertyChanged, IDisposable, INotifyPropertyChangedAsync
@@ -372,6 +373,54 @@ namespace FFXIVTataruHelper.ViewModel
             }
         }
 
+        /// <summary>
+        /// Custom build: the hotkey that turns this window's translation off and
+        /// on, separate from show/hide. Off, nothing it would show is
+        /// translated (no characters spent) and its overlay comes down.
+        /// </summary>
+        public HotKeyCombination TranslationOnOffKeys
+        {
+            get { return _TranslationOnOffKeys; }
+            set
+            {
+                if (_TranslationOnOffKeys == value) return;
+
+                _TranslationOnOffKeys = new HotKeyCombination("TranslationOnOffKeys" + Convert.ToString(WinId),
+                    value);
+
+                ReRegisterGlobalHotkey(_HotKeyManager, ref _TranslationOnOff, _TranslationOnOffKeys);
+
+                OnPropertyChanged();
+            }
+        }
+
+        public string TranslationOnOffKeysName
+        {
+            get
+            {
+                if (TranslationOnOffKeys != null && TranslationOnOffKeys.IsInitialized)
+                    return TranslationOnOffKeys.CombinationKeysName();
+                else
+                    return _NotInitializedHKText;
+            }
+        }
+
+        /// <summary>
+        /// Custom build: translation switched off with <see cref="TranslationOnOffKeys"/>.
+        /// Not saved: Tataru always starts with translation on.
+        /// </summary>
+        public bool IsTranslationOff
+        {
+            get { return _IsTranslationOff; }
+            set
+            {
+                if (_IsTranslationOff == value) return;
+
+                _IsTranslationOff = value;
+                OnPropertyChanged();
+            }
+        }
+
         public ObservableCollection<TranslationEngine> AvailableEngines { get; } =
             new ObservableCollection<TranslationEngine>();
 
@@ -596,10 +645,13 @@ namespace FFXIVTataruHelper.ViewModel
         HotKeyCombination _ShowHideChatKeys;
         HotKeyCombination _ClickThoughtChatKeys;
         HotKeyCombination _ClearChatKeys;
+        HotKeyCombination _TranslationOnOffKeys;
+        bool _IsTranslationOff;
 
         GlobalHotKey _ShowHideChat;
         GlobalHotKey _ClickThoughtChat;
         GlobalHotKey _ClearChat;
+        GlobalHotKey _TranslationOnOff;
 
         HotKeyManager _HotKeyManager;
 
@@ -680,6 +732,9 @@ namespace FFXIVTataruHelper.ViewModel
             ShowHideChatKeys = new HotKeyCombination(settings.ShowHideChatKeys);
             ClickThoughtChatKeys = new HotKeyCombination(settings.ClickThoughtChatKeys);
             ClearChatKeys = new HotKeyCombination(settings.ClearChatKeys);
+            TranslationOnOffKeys = settings.TranslationOnOffKeys != null
+                ? new HotKeyCombination(settings.TranslationOnOffKeys)
+                : new HotKeyCombination("TranslationOnOffKeys" + Convert.ToString(WinId));
 
             _HotKeyManager.GlobalHotKeyPressed += OnGlobalHotKeyPressed;
         }
@@ -708,6 +763,11 @@ namespace FFXIVTataruHelper.ViewModel
                     OnPropertyChanged("ClearChatKeys");
                     OnPropertyChanged("ClearChatKeysName");
                     break;
+                case TatruHotkeyType.TranslationOnOff:
+                    RegisterHotKeyDown(ref _TranslationOnOff, _TranslationOnOffKeys, e);
+                    OnPropertyChanged("TranslationOnOffKeys");
+                    OnPropertyChanged("TranslationOnOffKeysName");
+                    break;
             }
         }
 
@@ -729,6 +789,11 @@ namespace FFXIVTataruHelper.ViewModel
                     RegisterHotKeyUp(ref _ClearChat, _ClearChatKeys, e);
                     OnPropertyChanged("ClearChatKeys");
                     OnPropertyChanged("ClearChatKeysName");
+                    break;
+                case TatruHotkeyType.TranslationOnOff:
+                    RegisterHotKeyUp(ref _TranslationOnOff, _TranslationOnOffKeys, e);
+                    OnPropertyChanged("TranslationOnOffKeys");
+                    OnPropertyChanged("TranslationOnOffKeysName");
                     break;
             }
         }
@@ -902,6 +967,14 @@ namespace FFXIVTataruHelper.ViewModel
                 if (e.HotKey.Name == ClearChatKeys.Name)
                 {
                     _ = _requestChatClear.InvokeAsync(new TatruEventArgs(this));
+                }
+            }
+
+            if (TranslationOnOffKeys != null && TranslationOnOffKeys.IsInitialized)
+            {
+                if (e.HotKey.Name == TranslationOnOffKeys.Name)
+                {
+                    IsTranslationOff = !IsTranslationOff;
                 }
             }
         }
@@ -1128,6 +1201,9 @@ namespace FFXIVTataruHelper.ViewModel
 
                         if (_ClearChat != null)
                             _HotKeyManager.RemoveGlobalHotKey(_ClearChat);
+
+                        if (_TranslationOnOff != null)
+                            _HotKeyManager.RemoveGlobalHotKey(_TranslationOnOff);
                     }
                     catch (Exception e)
                     {

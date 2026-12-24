@@ -205,11 +205,11 @@ namespace FFXIVTataruHelper
             if (!chatCode.IsChecked)
                 return;
 
-            // Custom build: a window hidden with its show/hide hotkey is off.
-            // Nothing it would show is translated, so no characters are spent
-            // and the overlay stays down until the window is shown again. Lines
-            // said while it is hidden are not caught up later.
-            if (_ChatWindowViewModel.IsHiddenByUser)
+            // Custom build: translation switched off with the window's
+            // "Translation on/off" hotkey (separate from show/hide). Nothing it
+            // would show is translated, so no characters are spent, and the
+            // overlay stays down. Lines said while it is off are not caught up.
+            if (_ChatWindowViewModel.IsTranslationOff)
                 return;
 
             textColor = chatCode.Color;
@@ -342,12 +342,17 @@ namespace FFXIVTataruHelper
                                 ShowWindow();
                         }
                         break;
-                    case "IsHiddenByUser":
+                    case "IsTranslationOff":
                         {
-                            // Custom build: hidden means off - the copy over
-                            // the game's dialogue box comes down at once.
-                            if (_ChatWindowViewModel.IsHiddenByUser)
+                            // Custom build: off - the copy over the game's
+                            // dialogue box comes down at once, and the window
+                            // says so (never put on the overlay).
+                            if (_ChatWindowViewModel.IsTranslationOff)
                                 CloseDialogueOverlay();
+
+                            ShowTranslatedText(
+                                _ChatWindowViewModel.IsTranslationOff ? "Translation off" : "Translation on",
+                                Color.FromArgb(255, 160, 160, 160), toOverlay: false);
                         }
                         break;
                     case "IsWindowVisible":

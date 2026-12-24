@@ -84,6 +84,7 @@ namespace FFXIVTataruHelper.ViewModel
             settings.ShowHideChatKeys = new HotKeyCombination(viewModel.ShowHideChatKeys);
             settings.ClickThoughtChatKeys = new HotKeyCombination(viewModel.ClickThoughtChatKeys);
             settings.ClearChatKeys = new HotKeyCombination(viewModel.ClearChatKeys);
+            settings.TranslationOnOffKeys = new HotKeyCombination(viewModel.TranslationOnOffKeys);
 
             return settings;
         }

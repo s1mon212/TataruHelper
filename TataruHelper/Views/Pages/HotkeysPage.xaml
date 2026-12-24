@@ -100,6 +100,28 @@
                                    Icon="{ui:SymbolIcon Symbol=Info24}"
                                    ToolTip="{DynamicResource ClearChatHKToolTip}" />
                     </Grid>
+
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                   Text="{DynamicResource TranslationOnOffHK}" />
+                        <ui:TextBox Grid.Column="1"
+                                    PlaceholderText="{DynamicResource HotkeyRecordHint}"
+                                    Text="{Binding BoundWindow.TranslationOnOffKeysName, Mode=OneWay}"
+                                    IsReadOnly="True"
+                                    IsUndoEnabled="False"
+                                    PreviewKeyDown="TranslationOnOffHotKey_PreviewKeyDown"
+                                    PreviewKeyUp="TranslationOnOffHotKey_PreviewKeyUp" />
+                        <ui:Button Grid.Column="2"
+                                   Margin="8,0,0,0"
+                                   Appearance="Secondary"
+                                   Icon="{ui:SymbolIcon Symbol=Info24}"
+                                   ToolTip="{DynamicResource TranslationOnOffHKToolTip}" />
+                    </Grid>
                 </StackPanel>
             </ui:Card>
 

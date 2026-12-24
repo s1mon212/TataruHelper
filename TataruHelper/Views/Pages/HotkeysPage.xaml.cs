@@ -79,6 +79,18 @@ public partial class HotkeysPage : UserControl, IWindowScopedSettingsPage, INoti
         e.Handled = true;
     }
 
+    private void TranslationOnOffHotKey_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        Shell.RegisterHotKeyDown(TatruHotkeyType.TranslationOnOff, e);
+        e.Handled = true;
+    }
+
+    private void TranslationOnOffHotKey_PreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        Shell.RegisterHotKeyUp(TatruHotkeyType.TranslationOnOff, e);
+        e.Handled = true;
+    }
+
     private void OnPropertyChanged([CallerMemberName] string propertyName = "")
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));

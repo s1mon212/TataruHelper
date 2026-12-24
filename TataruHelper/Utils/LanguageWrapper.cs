@@ -229,6 +229,10 @@ namespace FFXIVTataruHelper
             _SettingsWindow.Resources["ClearChatHKToolTip"] = catalog.GetString(
                 "Hotkey to clear any text in the chatbox. You should use Ctrl/Shift/Alt + Any key or combination of Ctrl+Shift+Alt + Any key, etc. The key combinations must not be repeated. If you cannot assign a key, it is occupied by the application or system. Example: CTRL+Q, CTRL+ALT+R, SHIFT+ALT+CTRL+T, ALT+SHIFT+Y, SHIFT+CTRL+G, etc.");
 
+            _SettingsWindow.Resources["TranslationOnOffHK"] = catalog.GetString("Translation on/off");
+            _SettingsWindow.Resources["TranslationOnOffHKToolTip"] = catalog.GetString(
+                "Hotkey to turn this window's translation off and on, separately from showing or hiding it. While it is off nothing is translated for this window (no characters are used) and the copy over the game's dialogue box comes down. Tataru always starts with translation on.");
+
             _SettingsWindow.Resources["OtherSett"] = catalog.GetString("Other");
             _SettingsWindow.Resources["ClickThroughCB"] = catalog.GetString("Click Through");
             _SettingsWindow.Resources["AlwaysOnTopCB"] = catalog.GetString("Always On Top");

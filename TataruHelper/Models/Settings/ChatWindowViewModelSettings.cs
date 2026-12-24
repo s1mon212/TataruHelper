@@ -68,6 +68,7 @@ namespace FFXIVTataruHelper
         private HotKeyCombination _showHideChatKeys;
         private HotKeyCombination _clickThoughtChatKeys;
         private HotKeyCombination _clearChatKeys;
+        private HotKeyCombination _translationOnOffKeys;
 
         public string Name
         {
@@ -106,6 +107,12 @@ namespace FFXIVTataruHelper
                     ClearChatKeys = new HotKeyCombination("ClearChatKeys" + Convert.ToString(_winId), ClearChatKeys);
                 else
                     ClearChatKeys = new HotKeyCombination("ClearChatKeys" + Convert.ToString(_winId));
+
+                if (TranslationOnOffKeys != null)
+                    TranslationOnOffKeys = new HotKeyCombination("TranslationOnOffKeys" + Convert.ToString(_winId),
+                        TranslationOnOffKeys);
+                else
+                    TranslationOnOffKeys = new HotKeyCombination("TranslationOnOffKeys" + Convert.ToString(_winId));
 
                 OnPropertyChanged();
             }
@@ -423,6 +430,19 @@ namespace FFXIVTataruHelper
             }
         }
 
+        /// <summary>Custom build: turns this window's translation (and its overlay) off and on.</summary>
+        public HotKeyCombination TranslationOnOffKeys
+        {
+            get => _translationOnOffKeys;
+            set
+            {
+                if (_translationOnOffKeys == value) return;
+
+                _translationOnOffKeys = value;
+                OnPropertyChanged();
+            }
+        }
+
         public ChatWindowViewModelSettings()
         {
             this._AsyncPropertyChanged = new AsyncEvent<AsyncPropertyChangedEventArgs>(this.EventErrorHandler,
@@ -467,6 +487,7 @@ namespace FFXIVTataruHelper
             ShowHideChatKeys = new HotKeyCombination();
             ClickThoughtChatKeys = new HotKeyCombination();
             ClearChatKeys = new HotKeyCombination();
+            TranslationOnOffKeys = new HotKeyCombination();
         }
 
         public ChatWindowViewModelSettings(string name, long winId)
@@ -512,6 +533,7 @@ namespace FFXIVTataruHelper
             ShowHideChatKeys = new HotKeyCombination("ShowHideChatKeys" + Convert.ToString(WinId));
             ClickThoughtChatKeys = new HotKeyCombination("ClickThoughtChatKeys" + Convert.ToString(WinId));
             ClearChatKeys = new HotKeyCombination("ClearChatKeys" + Convert.ToString(WinId));
+            TranslationOnOffKeys = new HotKeyCombination("TranslationOnOffKeys" + Convert.ToString(WinId));
         }
 
         public ChatWindowViewModelSettings(ChatWindowViewModelSettings settings)
@@ -560,6 +582,9 @@ namespace FFXIVTataruHelper
             ShowHideChatKeys = new HotKeyCombination(settings.ShowHideChatKeys);
             ClickThoughtChatKeys = new HotKeyCombination(settings.ClickThoughtChatKeys);
             ClearChatKeys = new HotKeyCombination(settings.ClearChatKeys);
+            TranslationOnOffKeys = settings.TranslationOnOffKeys != null
+                ? new HotKeyCombination(settings.TranslationOnOffKeys)
+                : new HotKeyCombination("TranslationOnOffKeys" + Convert.ToString(WinId));
         }
 
         private void OnPropertyChanged([CallerMemberName] string prop = "")
