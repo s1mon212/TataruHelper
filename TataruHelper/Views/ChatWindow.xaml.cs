@@ -205,6 +205,13 @@ namespace FFXIVTataruHelper
             if (!chatCode.IsChecked)
                 return;
 
+            // Custom build: a window hidden with its show/hide hotkey is off.
+            // Nothing it would show is translated, so no characters are spent
+            // and the overlay stays down until the window is shown again. Lines
+            // said while it is hidden are not caught up later.
+            if (_ChatWindowViewModel.IsHiddenByUser)
+                return;
+
             textColor = chatCode.Color;
 
             if (ea.ChatMessage.Text.Length > 0)
@@ -333,6 +340,14 @@ namespace FFXIVTataruHelper
                             _TextArrivedTime = DateTime.UtcNow;
                             if (!_ChatWindowViewModel.IsAutoHide)
                                 ShowWindow();
+                        }
+                        break;
+                    case "IsHiddenByUser":
+                        {
+                            // Custom build: hidden means off - the copy over
+                            // the game's dialogue box comes down at once.
+                            if (_ChatWindowViewModel.IsHiddenByUser)
+                                CloseDialogueOverlay();
                         }
                         break;
                     case "IsWindowVisible":
