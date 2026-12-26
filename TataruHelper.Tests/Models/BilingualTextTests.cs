@@ -258,6 +258,25 @@ namespace TataruHelper.Tests
         }
 
         [Test]
+        public void ThePlayersName_AfterAWrappedEllipsis_StaysInTheJapanese()
+        {
+            var before = BilingualText.PlayerName;
+            try
+            {
+                BilingualText.PlayerName = "Grimnir Tempest";
+
+                BilingualText.Split("突き止められるかもしれん。\n……Grimnir、力を貸してくれるか？", out var japanese, out var english);
+
+                Assert.That(japanese, Is.EqualTo("突き止められるかもしれん。……Grimnir、力を貸してくれるか？"));
+                Assert.That(english, Is.Empty);
+            }
+            finally
+            {
+                BilingualText.PlayerName = before;
+            }
+        }
+
+        [Test]
         public void NameCodes_AreFilledFromThePlayersRealName()
         {
             var before = BilingualText.PlayerName;

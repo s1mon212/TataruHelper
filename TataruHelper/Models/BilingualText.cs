@@ -142,10 +142,23 @@ namespace FFXIVTataruHelper
 
                 // Ellipses and dashes that close the Japanese sentence belong
                 // to it, even though they are not Japanese characters.
+                // The game's wrapping can put a line break or space before
+                // them ("。\n……Grimnir、"), so those are skipped first.
                 var lead = 0;
+                while (lead < run.Length && char.IsWhiteSpace(run[lead]))
+                {
+                    lead++;
+                }
+
+                var blank = lead;
                 while (lead < run.Length && IsJapaneseSentenceTail(run[lead]))
                 {
                     lead++;
+                }
+
+                if (lead == blank)
+                {
+                    lead = 0;
                 }
 
                 var rest = run.Substring(lead);

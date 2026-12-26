@@ -551,6 +551,14 @@ namespace FFXIVTataruHelper.Services.GameMemory
             _lastChoiceSignature = signature;
 
             var block = choice.AsBlock();
+
+            // Custom build: a menu with no Japanese is already readable in the
+            // game (XivAlexander keeps quest choices in English) - not sent for
+            // translation and not covered, so the game's own menu shows.
+            if (!BilingualText.ContainsJapanese(block))
+            {
+                return null;
+            }
             if (Logger.RawDialogLogEnabled)
             {
                 Logger.WriteRawDialogLog($"ChoiceAsked answers=[{choice.Answers.Count}] block=[{block}]");

@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -14,13 +13,6 @@ namespace FFXIVTataruHelper.Services.GameMemory
     {
         private const string TalkAddonName = "Talk";
         private const string MiniTalkAddonName = "MiniTalk";
-
-        // Custom build: the box bosses speak from in the middle of the screen.
-        // Not read for text yet - only recorded (ProbeBattleTalk) so its layout
-        // can be learned from a running game.
-        private const string BattleTalkAddonName = "_BattleTalk";
-        private const long BattleTalkProbeMaxBytes = 512 * 1024;
-        private string _lastBattleTalkProbeKey;
         private const string AlternateMiniTalkAddonName = "_MiniTalk";
         private const string TalkSubtitleAddonName = "TalkSubtitle";
 
@@ -626,11 +618,6 @@ namespace FFXIVTataruHelper.Services.GameMemory
                                     : AddonBounds.Unknown;
                             }
                         }
-                    }
-
-                    if (string.Equals(addonName, BattleTalkAddonName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        ProbeBattleTalk(addonAddress);
                     }
 
                     continue;
@@ -1896,11 +1883,11 @@ namespace FFXIVTataruHelper.Services.GameMemory
             }
         }
 
-        private void LogNodeList(string addonName, IntPtr addonAddress, Action<string> sink = null)
+        private void LogNodeList(string addonName, IntPtr addonAddress)
         {
             var offsets = _uiDirectDialogOffsets.Value;
             var walk = offsets.NodeWalk;
-            if ((sink == null && !Logger.RawDialogLogEnabled) || !walk.IsValid || addonAddress == IntPtr.Zero)
+            if (!Logger.RawDialogLogEnabled || !walk.IsValid || addonAddress == IntPtr.Zero)
             {
                 return;
             }
@@ -1915,11 +1902,8 @@ namespace FFXIVTataruHelper.Services.GameMemory
             var nodeListAddress = _memoryHandler.ReadPointer(uldManagerAddress, walk.NodeListOffset);
             if (nodeCount <= 0 || nodeCount > MaxNodeListEntries || nodeListAddress == IntPtr.Zero)
             {
-                if (sink != null)
-                    sink($"NodeList addon=[{addonName}] unusable count={nodeCount}");
-                else
-                    WriteDistinctRawDialogLog(ref _lastLoggedNodeList,
-                        $"NodeList addon=[{addonName}] unusable count={nodeCount}");
+                WriteDistinctRawDialogLog(ref _lastLoggedNodeList,
+                    $"NodeList addon=[{addonName}] unusable count={nodeCount}");
                 return;
             }
 
@@ -1961,20 +1945,11 @@ namespace FFXIVTataruHelper.Services.GameMemory
                 described.Add($"id={id} vis={(visible ? 1 : 0)} [{nodeText}]");
             }
 
-            var nodeListLine = $"NodeList addon=[{addonName}] count={nodeCount} text={{ {string.Join(" | ", described)} }}";
-            var geometryLine = $"NodeGeometry addon=[{addonName}] { string.Join(" | ", geometry) }";
-            if (sink != null)
-            {
-                sink(nodeListLine);
-                sink(geometryLine);
-                if (parts.Count > 0)
-                    sink($"NodeParts addon=[{addonName}] {string.Join(" | ", parts)}");
-                return;
-            }
+            WriteDistinctRawDialogLog(ref _lastLoggedNodeList,
+                $"NodeList addon=[{addonName}] count={nodeCount} text={{ {string.Join(" | ", described)} }}");
 
-            WriteDistinctRawDialogLog(ref _lastLoggedNodeList, nodeListLine);
-
-            WriteDistinctRawDialogLog(ref _lastLoggedNodeGeometry, geometryLine);
+            WriteDistinctRawDialogLog(ref _lastLoggedNodeGeometry,
+                $"NodeGeometry addon=[{addonName}] { string.Join(" | ", geometry) }");
 
             // Which picture each drawn node is showing. The game has more than
             // one design of dialogue window - there is a dark one as well as
@@ -1984,56 +1959,6 @@ namespace FFXIVTataruHelper.Services.GameMemory
             {
                 WriteDistinctRawDialogLog(ref _lastLoggedNodeParts,
                     $"NodeParts addon=[{addonName}] {string.Join(" | ", parts)}");
-            }
-        }
-
-        /// <summary>
-        /// Custom build: records the battle dialogue box while it is on screen
-        /// - its place and size, and every node with its text - to
-        /// %APPDATA%\TataruHelper\battletalk-probe.txt, once per change of its
-        /// text (not per frame), up to 512 KB. Its layout is not in Sharlayan,
-        /// so this is how the overlay for it is learned.
-        /// </summary>
-        private void ProbeBattleTalk(IntPtr addonAddress)
-        {
-            try
-            {
-                if (addonAddress == IntPtr.Zero || IsAddonOffScreen(addonAddress))
-                {
-                    return;
-                }
-
-                var lines = new List<string>();
-                if (TryReadAddonBounds(addonAddress, out var b))
-                {
-                    lines.Add(FormattableString.Invariant($"Bounds x={b.X} y={b.Y} w={b.Width} h={b.Height}"));
-                }
-
-                LogNodeList(BattleTalkAddonName, addonAddress, lines.Add);
-
-                var key = string.Join("\n", lines.Where(l => l.StartsWith("NodeList", StringComparison.Ordinal)));
-                if (key.Length == 0 || key == _lastBattleTalkProbeKey)
-                {
-                    return;
-                }
-
-                _lastBattleTalkProbeKey = key;
-
-                var path = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "TataruHelper", "battletalk-probe.txt");
-                if (File.Exists(path) && new FileInfo(path).Length > BattleTalkProbeMaxBytes)
-                {
-                    return;
-                }
-
-                File.AppendAllText(path,
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) +
-                    "\n" + string.Join("\n", lines) + "\n\n", Encoding.UTF8);
-            }
-            catch (Exception)
-            {
-                // A diagnostic: never allowed to disturb reading the dialogue.
             }
         }
 
