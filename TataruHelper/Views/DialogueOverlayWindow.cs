@@ -1007,6 +1007,16 @@ namespace FFXIVTataruHelper
         {
             var mustShow = _presentation.Present(surface, out var restyled);
 
+            // Nobody is speaking a notice, and a cutscene subtitle names nobody
+            // either. Custom build: or when the style leaves the name to the
+            // game - settled on every line, not only when the surface changes:
+            // the copy starts out dressed for the dialogue box, so the first
+            // line of a session never counted as a change and kept the plate.
+            _plate.Visibility = surface == DialogueSurface.Subtitle || surface == DialogueSurface.Notice ||
+                                surface == DialogueSurface.Choice || !DialogueOverlayStyle.Current.ShowSpeaker
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
             if (restyled)
             {
                 var subtitle = surface == DialogueSurface.Subtitle;
@@ -1024,13 +1034,6 @@ namespace FFXIVTataruHelper
                     : notice ? _noticeFrame
                     : _frame;
                 _box.OpacityMask = choice ? _choiceEdges : null;
-
-                // Nobody is speaking a notice, and a cutscene subtitle names
-                // nobody either.
-                // Custom build: or when the style leaves the name to the game.
-                _plate.Visibility = subtitle || notice || choice || !DialogueOverlayStyle.Current.ShowSpeaker
-                    ? Visibility.Collapsed
-                    : Visibility.Visible;
 
                 _line.TextAlignment = subtitle ? TextAlignment.Center : TextAlignment.Left;
                 _line.VerticalAlignment = subtitle ? VerticalAlignment.Center : VerticalAlignment.Top;
